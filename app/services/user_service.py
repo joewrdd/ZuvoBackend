@@ -1,3 +1,4 @@
+import uuid
 from typing import Optional
 
 from sqlmodel import Session, select
@@ -29,7 +30,7 @@ class UserCRUD:
         db.refresh(db_obj)
         return db_obj
 
-    def get(self, db: Session, item_id: int) -> Optional[User]:
+    def get(self, db: Session, item_id: uuid.UUID) -> Optional[User]:
         return db.get(self.model, item_id)
 
     def get_by_email(self, db: Session, email: str) -> Optional[User]:
@@ -37,7 +38,7 @@ class UserCRUD:
         results = db.exec(statement)
         return results.first()
 
-    def remove(self, db: Session, item_id: int) -> bool:
+    def remove(self, db: Session, item_id: uuid.UUID) -> bool:
         db_obj = db.get(self.model, item_id)
         if not db_obj:
             return False

@@ -70,3 +70,18 @@ def logout(current_user: User = Depends(get_current_user)) -> Dict[str, str]:
     The client should discard the token.
     """
     return {"message": "Successfully logged out"}
+
+
+@auth_router.delete("/delete-account", response_model=Dict[str, str])
+def delete_account(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> Dict[str, str]:
+    """
+    Delete the current user's account permanently.
+    This action cannot be undone.
+    """
+    # Delete the user from the database
+    user_deleted = user_crud.remove(db, item_id=current_user.id)
+    
+    if not user_deleted:
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to delete account")
+    
+    return {"message": "Account successfully deleted"}
