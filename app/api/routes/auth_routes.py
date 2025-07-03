@@ -1,0 +1,72 @@
+from datetime import timedelta
+from typing import Any, Dict
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.security import OAuth2PasswordRequestForm
+from sqlmodel import Session
+
+from app.core.config import settings
+from app.core.security import create_access_token, get_current_user, validate_password
+from app.db.session import get_db
+from app.models.user_model import User
+from app.schemas.user_schema import UserCreate, UserRead, Token
+from app.services.user_service import user_crud 
+
+auth_router = APIRouter(
+    prefix="/auth",
+    tags=["auth"]
+)
+
+
+@auth_router.post("/signup", response_model=UserRead)
+def signup(user_in: UserCreate, db: Session = Depends(get_db)) -> Any:
+    """
+    Create a new user 
+    """
+    # Check if a user with this email already exists
+    user = user_crud.get_by_email(db, email=user_in.email)
+    if user:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Email already registered")
+
+    # Validate password
+    error_message = validate_password(user_in.password, user_in.confirm_password)
+    if error_message:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=error_message)
+
+    # Create a new user
+    user = user_crud.create(db, obj_in=user_in)
+    return user
+
+
+@auth_router.post("/login", response_model=Token)
+def login(db: Session = Depends(get_db), form_data: OAuth2PasswordRequestForm = Depends()) -> Any:
+    """
+    OAuth2 compatible token login, get an access token for future requests
+    """
+    user = user_crud.authenticate(db, email=form_data.username, password=form_data.password)
+    if not user:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Incorrect email or password")
+
+    # Create an access token
+    access_token_expires = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
+    return {
+        "access_token": create_access_token(user.id, expires_delta=access_token_expires),
+        "token_type": "bearer",
+    }
+
+
+@auth_router.get("/me", response_model=UserRead)
+def read_users_me(current_user: User = Depends(get_current_user)) -> Any:
+    """
+    Get current user
+    """
+    return current_user
+
+
+@auth_router.post("/logout", response_model=Dict[str, str])
+def logout(current_user: User = Depends(get_current_user)) -> Dict[str, str]:
+    """
+    Logout endpoint. Since JWT is stateless, this endpoint simply acknowledges the logout request.
+    The client should discard the token.
+    """
+    return {"message": "Successfully logged out"}
