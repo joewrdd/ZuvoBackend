@@ -3,7 +3,9 @@ from pydantic import BaseModel
 from typing import Optional, List, Dict, Any
 import asyncio
 
-from bot.shared.bot_manager import bot_manager   
+from bot.shared.bot_manager import bot_manager
+from app.core.security import get_current_user
+from app.models.user_model import User   
 
 # Create router for bot endpoints
 bot_router = APIRouter(prefix="/bot", tags=["bot"])
@@ -11,13 +13,11 @@ bot_router = APIRouter(prefix="/bot", tags=["bot"])
 
 class ChatRequest(BaseModel):
     message: str
-    user_id: str  # Required for per-user bot instances
 
 
 class BotTypeRequest(BaseModel):
     bot_type: str  # "recommendation" or "buddy"
     message: str
-    user_id: str  # Required for per-user bot instances
 
 
 class ChatResponse(BaseModel):
@@ -32,9 +32,12 @@ class ChatResponse(BaseModel):
 
 
 @bot_router.post("/chat", response_model=ChatResponse)
-async def chat_with_bot(request: ChatRequest):
+async def chat_with_bot(
+    request: ChatRequest,
+    current_user: User = Depends(get_current_user)
+):
     """
-    Main chat endpoint for the bot
+    Main chat endpoint for the recommendation bot
     
     The bot will analyze the user's message and provide personalized recommendations
     based on content from other users in the database.
@@ -44,10 +47,11 @@ async def chat_with_bot(request: ChatRequest):
             raise HTTPException(status_code=400, detail="Message cannot be empty")
         
         # Get recommendations from the user's bot instance
-        recommendation_bot = bot_manager.get_user_recommendation_bot(request.user_id)
+        user_id = str(current_user.id)
+        recommendation_bot = bot_manager.get_user_recommendation_bot(user_id)
         result = await recommendation_bot.get_recommendations(
             request.message, 
-            request.user_id
+            user_id
         )
         
         return ChatResponse(**result)
@@ -88,7 +92,10 @@ async def bot_health_check():
 
 
 @bot_router.post("/buddy/chat")
-async def buddy_chat_endpoint(request: ChatRequest):
+async def buddy_chat_endpoint(
+    request: ChatRequest,
+    current_user: User = Depends(get_current_user)
+):
     """
     Chat with the AI buddy bot for normal conversations
     
@@ -99,10 +106,11 @@ async def buddy_chat_endpoint(request: ChatRequest):
         if not request.message.strip():
             raise HTTPException(status_code=400, detail="Message cannot be empty")
         
-        buddy_bot = bot_manager.get_user_buddy_bot(request.user_id)
+        user_id = str(current_user.id)
+        buddy_bot = bot_manager.get_user_buddy_bot(user_id)
         result = buddy_bot.chat(
             request.message,
-            request.user_id
+            user_id
         )
         
         return result
@@ -112,7 +120,10 @@ async def buddy_chat_endpoint(request: ChatRequest):
 
 
 @bot_router.post("/unified/chat")
-async def unified_chat_endpoint(request: BotTypeRequest):
+async def unified_chat_endpoint(
+    request: BotTypeRequest,
+    current_user: User = Depends(get_current_user)
+):
     """
     Unified chat endpoint that routes to either recommendation or buddy bot
     
@@ -124,8 +135,9 @@ async def unified_chat_endpoint(request: BotTypeRequest):
             raise HTTPException(status_code=400, detail="Message cannot be empty")
         
         # Use the bot manager to handle the conversation
+        user_id = str(current_user.id)
         result = bot_manager.chat_with_bot(
-            request.user_id,
+            user_id,
             request.bot_type,
             request.message
         )
@@ -137,19 +149,21 @@ async def unified_chat_endpoint(request: BotTypeRequest):
 
 
 @bot_router.post("/buddy/clear")
-async def clear_buddy_conversation(request: ChatRequest):
+async def clear_buddy_conversation(current_user: User = Depends(get_current_user)):
     """Clear the buddy bot conversation history"""
     try:
-        result = bot_manager.clear_user_conversation(request.user_id, "buddy")
+        user_id = str(current_user.id)
+        result = bot_manager.clear_user_conversation(user_id, "buddy")
         return result
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Error clearing conversation: {str(e)}")
 
 
-@bot_router.get("/buddy/summary/{user_id}")
-async def get_buddy_conversation_summary(user_id: str):
+@bot_router.get("/buddy/summary")
+async def get_buddy_conversation_summary(current_user: User = Depends(get_current_user)):
     """Get summary of current buddy bot conversation"""
     try:
+        user_id = str(current_user.id)
         summary = bot_manager.get_user_conversation_summary(user_id, "buddy")
         return summary
     except Exception as e:
