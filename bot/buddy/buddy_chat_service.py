@@ -3,9 +3,9 @@ from bot.shared.openrouter_service import openrouter_client
 
 
 class BuddyChatService:
-    """Simple conversational AI buddy bot service"""
     
-    def __init__(self):
+    def __init__(self, user_id: str):
+        self.user_id = user_id
         self.conversation_history = []
         self.max_history = 10  # Keep last 10 messages for context
     
@@ -94,5 +94,3 @@ class BuddyChatService:
         }
 
 
-# Global instance
-buddy_chat_service = BuddyChatService() 

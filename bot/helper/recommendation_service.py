@@ -6,8 +6,8 @@ from bot.helper.ai_analyzer_service import ai_analyzer
 class RecommendationService:
     """Main recommendation service that orchestrates user intent analysis and content recommendations"""
     
-    def __init__(self):
-        pass
+    def __init__(self, user_id: str):
+        self.user_id = user_id
     
     async def get_recommendations(self, user_message: str, current_user_id: Optional[str] = None) -> Dict[str, Any]:
         """
@@ -15,11 +15,14 @@ class RecommendationService:
         
         Args:
             user_message: The user's message/query
-            current_user_id: Optional current user ID for personalization
+            current_user_id: Optional current user ID for personalization (defaults to instance user_id)
             
         Returns:
             Dictionary containing response and metadata
         """
+        
+        # Use instance user_id if current_user_id is not provided
+        effective_user_id = current_user_id or self.user_id
         
         try:
             # Step 1: Analyze user intent
@@ -163,5 +166,4 @@ class RecommendationService:
             }
 
 
-# Global instance
-recommendation_service = RecommendationService() 
+# Note: No global instance - use BotManager to get per-user instances 
