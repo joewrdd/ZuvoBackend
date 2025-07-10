@@ -39,6 +39,12 @@ class Settings(BaseSettings):
     SECRET_KEY: str
     ALGORITHM: str
     ACCESS_TOKEN_EXPIRE_MINUTES: int
+    
+    # OpenRouter API Configuration (for AI Bot)
+    OPENROUTER_API_KEY: str
+    OPENROUTER_DEFAULT_MODEL: str = "deepseek/deepseek-chat-v3-0324"
+    OPENROUTER_SITE_URL: str = "https://zuvo.app"
+    OPENROUTER_SITE_NAME: str = "Zuvo Bot"
 
     @computed_field  # type: ignore[prop-decorator]
     @property

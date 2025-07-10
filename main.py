@@ -7,6 +7,7 @@ from starlette.middleware.cors import CORSMiddleware
 from app.api.routes.auth_routes import auth_router
 from app.api.routes.post_routes import post_router
 from app.api.routes.follow_routes import follow_router
+from bot.shared.bot_routes import bot_router
 from app.core.config import settings
 from app.db.session import init_db
 
@@ -54,4 +55,5 @@ if settings.all_cors_origins:
 app.include_router(auth_router)
 app.include_router(post_router)
 app.include_router(follow_router)
+app.include_router(bot_router)
 
