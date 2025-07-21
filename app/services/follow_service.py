@@ -64,6 +64,23 @@ class FollowService:
         db.commit()
         db.refresh(follow)
         
+        try:
+            from app.websocket.sync_notifier import create_and_send_follow_notification
+            
+            create_and_send_follow_notification(
+                db=db,
+                follower_id=follower.id,
+                following_id=following.id,
+                follower_name=f"{follower.first_name} {follower.last_name}",
+                follower_username=follower.username,
+                is_private_account=following.private_account
+            )
+                
+        except Exception as e:
+            import logging
+            logger = logging.getLogger(__name__)
+            logger.error(f"Failed to send follow notification: {e}")
+        
         return follow, action
     
     def unfollow_user(self, db: Session, follower_id: uuid.UUID, following_id: uuid.UUID) -> bool:
@@ -103,6 +120,9 @@ class FollowService:
         db.add(follow)
         db.commit()
         db.refresh(follow)
+        
+        # For now, let's skip the notification here to focus on the basic follow case
+        # TODO: Add follow accepted notification
         
         return follow
     

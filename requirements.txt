@@ -1,6 +1,7 @@
 # Core FastAPI framework
 fastapi==0.104.1
 uvicorn[standard]==0.24.0
+websockets==12.0
 
 # Database
 sqlmodel==0.0.14

@@ -48,6 +48,13 @@ class LikeCRUD:
             db.add(new_like)
             db.commit()
             is_liked = True
+            
+            try:
+                self._send_like_notification(db, likeable_id, likeable_type, user_id)
+            except Exception as e:
+                import logging
+                logger = logging.getLogger(__name__)
+                logger.error(f"Failed to send like notification: {e}")
         
         # Get updated like count
         like_count = self.get_like_count(db, likeable_id, likeable_type)
@@ -201,6 +208,55 @@ class LikeCRUD:
             "like_count": like_count,
             "is_liked_by_user": is_liked
         }
+
+    def _send_like_notification(
+        self, 
+        db: Session, 
+        likeable_id: uuid.UUID, 
+        likeable_type: LikeableType, 
+        liker_user_id: uuid.UUID
+    ):
+        """Send real-time notification for likes"""
+        import asyncio
+        from app.services.realtime_notification_service import realtime_notification_service
+        from app.models.user_model import User
+
+        # Get liker user
+        liker = db.get(User, liker_user_id)
+        if not liker:
+            return
+        
+        if likeable_type == LikeableType.POST:
+            # Post liked notification
+            post = db.get(Post, likeable_id)
+            if post and post.user_id != liker_user_id:  # Don't notify self-likes
+                post_owner = db.get(User, post.user_id)
+                if post_owner:
+                    asyncio.create_task(
+                        realtime_notification_service.send_post_liked_notification(
+                            db=db,
+                            post_owner=post_owner,
+                            liker=liker,
+                            post_id=post.id,
+                            post_content_preview=post.content[:100] if post.content else ""
+                        )
+                    )
+        
+        elif likeable_type == LikeableType.COMMENT:
+            # Comment liked notification
+            comment = db.get(Comment, likeable_id)
+            if comment and comment.user_id != liker_user_id:  # Don't notify self-likes
+                comment_owner = db.get(User, comment.user_id)
+                if comment_owner:
+                    asyncio.create_task(
+                        realtime_notification_service.send_comment_liked_notification(
+                            db=db,
+                            comment_owner=comment_owner,
+                            liker=liker,
+                            comment_id=comment.id,
+                            comment_content=comment.content
+                        )
+                    )
 
 # Create a single instance to be used throughout the application
 like_crud = LikeCRUD() 

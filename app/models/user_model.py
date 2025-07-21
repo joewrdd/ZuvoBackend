@@ -11,6 +11,7 @@ if TYPE_CHECKING:
     from app.models.follow_model import Follow
     from app.models.bot_model import Bot
     from app.models.conversation_model import Conversation
+    from app.models.notification_model import Notification
 
 class User(SQLModel, table=True):
     # Core identity fields
@@ -58,3 +59,9 @@ class User(SQLModel, table=True):
     
     bot: Optional["Bot"] = Relationship(back_populates="user", sa_relationship_kwargs={"uselist": False})
     conversations: List["Conversation"] = Relationship(back_populates="user")
+    
+    # Notifications
+    notifications: List["Notification"] = Relationship(
+        back_populates="user",
+        sa_relationship_kwargs={"foreign_keys": "Notification.user_id"}
+    )

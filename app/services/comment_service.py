@@ -36,6 +36,14 @@ class CommentCRUD:
         db.add(db_obj)
         db.commit()
         db.refresh(db_obj)
+        
+        try:
+            self._send_comment_notification(db, db_obj, user_id)
+        except Exception as e:
+            import logging
+            logger = logging.getLogger(__name__)
+            logger.error(f"Failed to send comment notification: {e}")
+        
         return db_obj
 
     def get(self, db: Session, comment_id: uuid.UUID) -> Optional[Comment]:
@@ -170,6 +178,50 @@ class CommentCRUD:
         # User can delete their own comments
         # TODO: Add admin/moderator permissions here
         return comment.user_id == user_id
+
+    def _send_comment_notification(self, db: Session, comment: Comment, commenter_user_id: uuid.UUID):
+        """Send real-time notification for new comments"""
+        import asyncio
+        from app.services.realtime_notification_service import realtime_notification_service
+        from app.models.user_model import User
+
+        # Get commenter user
+        commenter = db.get(User, commenter_user_id)
+        if not commenter:
+            return
+
+        if comment.parent_comment_id:
+            # This is a reply to another comment
+            parent_comment = db.get(Comment, comment.parent_comment_id)
+            if parent_comment and parent_comment.user_id != commenter_user_id:  # Don't notify self-replies
+                parent_comment_owner = db.get(User, parent_comment.user_id)
+                if parent_comment_owner:
+                    asyncio.create_task(
+                        realtime_notification_service.send_comment_replied_notification(
+                            db=db,
+                            parent_comment_owner=parent_comment_owner,
+                            replier=commenter,
+                            parent_comment_id=parent_comment.id,
+                            reply_id=comment.id,
+                            reply_content=comment.content
+                        )
+                    )
+        else:
+            # This is a top-level comment on a post
+            post = db.get(Post, comment.post_id)
+            if post and post.user_id != commenter_user_id:  # Don't notify self-comments
+                post_owner = db.get(User, post.user_id)
+                if post_owner:
+                    asyncio.create_task(
+                        realtime_notification_service.send_post_commented_notification(
+                            db=db,
+                            post_owner=post_owner,
+                            commenter=commenter,
+                            post_id=post.id,
+                            comment_id=comment.id,
+                            comment_content=comment.content
+                        )
+                    )
 
 # Create a single instance to be used throughout the application
 comment_crud = CommentCRUD() 

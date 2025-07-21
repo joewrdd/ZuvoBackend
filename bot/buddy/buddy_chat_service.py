@@ -67,6 +67,28 @@ class BuddyChatService:
                     response_time_ms=response_time_ms
                 )
                 
+                try:
+                    import asyncio
+                    from app.services.realtime_notification_service import realtime_notification_service
+                    from app.models.user_model import User
+                    
+                    user = db.get(User, user_uuid)
+                    if user:
+                        asyncio.create_task(
+                            realtime_notification_service.send_bot_message_notification(
+                                db=db,
+                                user=user,
+                                bot_name=bot.name or "AI Assistant",
+                                message_preview=response,
+                                conversation_id=conversation.id
+                            )
+                        )
+                except Exception as e:
+                    # Log error but don't fail the chat operation
+                    import logging
+                    logger = logging.getLogger(__name__)
+                    logger.error(f"Failed to send bot message notification: {e}")
+                
                 return {
                     "response": response,
                     "bot_type": "buddy",
