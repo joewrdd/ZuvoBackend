@@ -5,7 +5,11 @@ import asyncio
 
 from bot.shared.bot_manager import bot_manager
 from app.core.security import get_current_user
-from app.models.user_model import User   
+from app.models.user_model import User
+from app.models.bot_model import Bot
+from app.models.conversation_model import Conversation
+from app.models.conversation_message_model import ConversationMessage
+from app.schemas.bot_schema import Bot as BotResponse, BotUpdate
 
 # Create router for bot endpoints
 bot_router = APIRouter(prefix="/bot", tags=["bot"])
@@ -167,4 +171,162 @@ async def get_buddy_conversation_summary(current_user: User = Depends(get_curren
         summary = bot_manager.get_user_conversation_summary(user_id, "buddy")
         return summary
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Error getting summary: {str(e)}") 
+        raise HTTPException(status_code=500, detail=f"Error getting summary: {str(e)}")
+
+
+@bot_router.get("/conversations")
+async def get_user_conversations(current_user: User = Depends(get_current_user)):
+    """Get user's conversation history"""
+    try:
+        from app.services.conversation_service import ConversationService
+        from app.db.session import engine
+        from sqlmodel import Session
+        
+        with Session(engine) as db:
+            conversations = ConversationService.get_user_conversations(db, current_user.id)
+            
+            return {
+                "conversations": [
+                    {
+                        "id": str(conv.id),
+                        "title": conv.title,
+                        "status": conv.status,
+                        "message_count": conv.message_count,
+                        "last_message_at": conv.last_message_at,
+                        "created_at": conv.created_at,
+                        "updated_at": conv.updated_at
+                    }
+                    for conv in conversations
+                ],
+                "total": len(conversations)
+            }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Error getting conversations: {str(e)}")
+
+
+@bot_router.get("/conversations/{conversation_id}/messages")
+async def get_conversation_messages(
+    conversation_id: str,
+    current_user: User = Depends(get_current_user)
+):
+    """Get messages from a specific conversation"""
+    try:
+        from app.services.conversation_service import ConversationService
+        from app.db.session import engine
+        from sqlmodel import Session
+        import uuid
+        
+        with Session(engine) as db:
+            conv_uuid = uuid.UUID(conversation_id)
+            
+            # Verify conversation belongs to user
+            conversation = db.get(Conversation, conv_uuid)
+            if not conversation or conversation.user_id != current_user.id:
+                raise HTTPException(status_code=404, detail="Conversation not found")
+            
+            messages = ConversationService.get_conversation_history(db, conv_uuid)
+            
+            return {
+                "conversation_id": conversation_id,
+                "messages": [
+                    {
+                        "id": str(msg.id),
+                        "role": msg.role,
+                        "content": msg.content,
+                        "created_at": msg.created_at,
+                        "model_used": msg.model_used,
+                        "tokens_used": msg.tokens_used,
+                        "response_time_ms": msg.response_time_ms
+                    }
+                    for msg in messages
+                ]
+            }
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid conversation ID")
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Error getting messages: {str(e)}")
+
+
+@bot_router.delete("/conversations/{conversation_id}")
+async def delete_conversation(
+    conversation_id: str,
+    current_user: User = Depends(get_current_user)
+):
+    """Delete a conversation"""
+    try:
+        from app.services.conversation_service import ConversationService
+        from app.db.session import engine
+        from sqlmodel import Session
+        import uuid
+        
+        with Session(engine) as db:
+            conv_uuid = uuid.UUID(conversation_id)
+            
+            # Verify conversation belongs to user
+            conversation = db.get(Conversation, conv_uuid)
+            if not conversation or conversation.user_id != current_user.id:
+                raise HTTPException(status_code=404, detail="Conversation not found")
+            
+            success = ConversationService.delete_conversation(db, conv_uuid)
+            
+            if success:
+                return {"message": "Conversation deleted successfully"}
+            else:
+                raise HTTPException(status_code=500, detail="Failed to delete conversation")
+                
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid conversation ID")
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Error deleting conversation: {str(e)}")
+
+
+
+@bot_router.get("/me", response_model=BotResponse)
+async def get_my_bot(current_user: User = Depends(get_current_user)):
+    """Get the current user's bot information"""
+    try:
+        user_id = str(current_user.id)
+        bot = bot_manager.get_user_database_bot(user_id)
+        
+        if not bot:
+            raise HTTPException(status_code=404, detail="Bot not found")
+        
+        return BotResponse.model_validate(bot)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Error getting bot: {str(e)}")
+
+
+@bot_router.put("/me", response_model=BotResponse)
+async def update_my_bot(
+    bot_update: BotUpdate,
+    current_user: User = Depends(get_current_user)
+):
+    """Update the current user's bot settings"""
+    try:
+        user_id = str(current_user.id)
+        
+        # Get existing bot first
+        bot = bot_manager.get_user_database_bot(user_id)
+        if not bot:
+            raise HTTPException(status_code=404, detail="Bot not found")
+        
+        # Update bot in database
+        from app.db.session import engine
+        from sqlmodel import Session
+        
+        with Session(engine) as db:
+            update_data = bot_update.model_dump(exclude_unset=True)
+            
+            for field, value in update_data.items():
+                setattr(bot, field, value)
+            
+            from datetime import datetime
+            bot.updated_at = datetime.utcnow()
+            
+            db.add(bot)
+            db.commit()
+            db.refresh(bot)
+        
+        return BotResponse.model_validate(bot)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Error updating bot: {str(e)}")

@@ -1,6 +1,15 @@
 from typing import Dict, Any, Optional
+import uuid
+from datetime import datetime
+
 from bot.buddy.buddy_chat_service import BuddyChatService
 from bot.helper.recommendation_service import RecommendationService
+
+# Database imports
+from app.db.session import engine
+from app.models.bot_model import Bot, BotMode, BotStatus
+from app.models.user_model import User
+from sqlmodel import Session, select
 
 
 class BotManager:
@@ -8,9 +17,79 @@ class BotManager:
     
     def __init__(self):
         self.user_bots: Dict[str, Dict[str, Any]] = {}  # user_id -> {buddy: BuddyBot, recommendation: RecommendationBot}
+
+    def _get_db(self) -> Session:
+        """Get database session"""
+        return Session(engine)
+
+    def _get_or_create_database_bot(self, user_id: str) -> Bot:
+        """Get or create a database Bot record for the user (one-to-one)"""
+        with self._get_db() as db:
+            user_uuid = uuid.UUID(user_id)
+            
+            # Try to find existing bot
+            bot = db.exec(
+                select(Bot).where(
+                    Bot.user_id == user_uuid,
+                    Bot.deleted_at.is_(None)
+                )
+            ).first()
+            
+            if bot:
+                return bot
+            
+            # Create new bot if none exists
+            user = db.get(User, user_uuid)
+            if not user:
+                raise ValueError(f"User {user_id} not found")
+            
+            bot = Bot(
+                user_id=user_uuid,
+                name=f"{user.first_name}'s AI Assistant",
+                current_mode=BotMode.BUDDY,
+                status=BotStatus.ACTIVE
+            )
+            
+            db.add(bot)
+            db.commit()
+            db.refresh(bot)
+            return bot
+
+    def _update_bot_interaction(self, user_id: str, bot_type: str):
+        """Update database bot interaction statistics"""
+        with self._get_db() as db:
+            user_uuid = uuid.UUID(user_id)
+            bot = db.exec(
+                select(Bot).where(
+                    Bot.user_id == user_uuid,
+                    Bot.deleted_at.is_(None)
+                )
+            ).first()
+            
+            if bot:
+                bot.last_interaction_at = datetime.utcnow()
+                bot.total_messages += 1
+                # Update current mode based on usage
+                if bot_type == "buddy":
+                    bot.current_mode = BotMode.BUDDY
+                elif bot_type == "recommendation":
+                    bot.current_mode = BotMode.RECOMMENDATION
+                
+                db.add(bot)
+                db.commit()
+
+    def get_user_database_bot(self, user_id: str) -> Optional[Bot]:
+        """Get the database Bot record for a user"""
+        try:
+            return self._get_or_create_database_bot(user_id)
+        except Exception:
+            return None
     
     def get_user_buddy_bot(self, user_id: str) -> BuddyChatService:
         """Get or create a buddy bot instance for a specific user"""
+        # Ensure database bot exists
+        self._get_or_create_database_bot(user_id)
+        
         if user_id not in self.user_bots:
             self.user_bots[user_id] = {}
         
@@ -21,6 +100,9 @@ class BotManager:
     
     def get_user_recommendation_bot(self, user_id: str) -> RecommendationService:
         """Get or create a recommendation bot instance for a specific user"""
+        # Ensure database bot exists
+        self._get_or_create_database_bot(user_id)
+        
         if user_id not in self.user_bots:
             self.user_bots[user_id] = {}
         
@@ -41,16 +123,29 @@ class BotManager:
         Returns:
             Bot response with metadata
         """
-        if bot_type == "buddy":
-            buddy_bot = self.get_user_buddy_bot(user_id)
-            return buddy_bot.chat(message, user_id)
-        elif bot_type == "recommendation":
-            recommendation_bot = self.get_user_recommendation_bot(user_id)
-            # Note: recommendation service needs to be updated to be async
-            import asyncio
-            return asyncio.run(recommendation_bot.get_recommendations(message, user_id))
-        else:
-            raise ValueError(f"Invalid bot_type: {bot_type}. Use 'buddy' or 'recommendation'")
+        try:
+            if bot_type == "buddy":
+                buddy_bot = self.get_user_buddy_bot(user_id)
+                result = buddy_bot.chat(message, user_id)
+            elif bot_type == "recommendation":
+                recommendation_bot = self.get_user_recommendation_bot(user_id)
+                # Note: recommendation service needs to be updated to be async
+                import asyncio
+                result = asyncio.run(recommendation_bot.get_recommendations(message, user_id))
+            else:
+                raise ValueError(f"Invalid bot_type: {bot_type}. Use 'buddy' or 'recommendation'")
+            
+            # Update database bot interaction statistics
+            self._update_bot_interaction(user_id, bot_type)
+            
+            return result
+        except Exception as e:
+            # Still try to log the interaction attempt
+            try:
+                self._update_bot_interaction(user_id, bot_type)
+            except:
+                pass  # Don't let db errors block the main error
+            raise e
     
     def clear_user_conversation(self, user_id: str, bot_type: Optional[str] = None) -> Dict[str, Any]:
         """

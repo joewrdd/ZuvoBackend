@@ -9,6 +9,8 @@ if TYPE_CHECKING:
     from app.models.comment_model import Comment
     from app.models.like_model import Like
     from app.models.follow_model import Follow
+    from app.models.bot_model import Bot
+    from app.models.conversation_model import Conversation
 
 class User(SQLModel, table=True):
     # Core identity fields
@@ -53,3 +55,6 @@ class User(SQLModel, table=True):
         back_populates="following",
         sa_relationship_kwargs={"foreign_keys": "Follow.following_id"}
     )
+    
+    bot: Optional["Bot"] = Relationship(back_populates="user", sa_relationship_kwargs={"uselist": False})
+    conversations: List["Conversation"] = Relationship(back_populates="user")
