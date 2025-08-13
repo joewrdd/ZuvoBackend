@@ -234,7 +234,7 @@ async def get_conversation_messages(
                         "role": msg.role,
                         "content": msg.content,
                         "created_at": msg.created_at,
-                        "model_used": msg.model_used,
+                        "ai_model_used": msg.ai_model_used,
                         "tokens_used": msg.tokens_used,
                         "response_time_ms": msg.response_time_ms
                     }

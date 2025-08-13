@@ -63,7 +63,7 @@ class BuddyChatService:
                     conversation.id, 
                     MessageRole.ASSISTANT, 
                     response,
-                    model_used="deepseek/deepseek-chat-v3-0324",
+                    ai_model_used="deepseek/deepseek-chat-v3-0324",
                     response_time_ms=response_time_ms
                 )
                 

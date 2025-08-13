@@ -4,8 +4,9 @@ uvicorn[standard]==0.24.0
 websockets==12.0
 
 # Database
-sqlmodel==0.0.14
+sqlmodel==0.0.24
 psycopg[binary]==3.1.13
+alembic==1.13.1
 
 # Authentication & Security
 python-jose[cryptography]==3.3.0
@@ -17,7 +18,7 @@ pydantic-settings==2.1.0
 email-validator==2.1.0.post1
 
 # AI/Bot Dependencies
-openai==1.51.2
+openai>=1.52.0
 
 # Development & Testing (optional)
 pytest==7.4.3

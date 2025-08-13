@@ -9,7 +9,9 @@ engine = create_engine(str(settings.SQLALCHEMY_DATABASE_URI), echo=False)
 
 
 def init_db() -> None:
-    SQLModel.metadata.create_all(engine)
+    # Database tables are now managed by Alembic migrations
+    # SQLModel.metadata.create_all(engine)
+    pass
 
 
 def get_db() -> Generator[Session, None, None]:

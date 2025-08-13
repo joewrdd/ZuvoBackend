@@ -28,7 +28,7 @@ class ConversationMessageResponse(ConversationMessageBase):
     status: MessageStatus
     edited: bool
     original_content: Optional[str] = None
-    model_used: Optional[str] = None
+    ai_model_used: Optional[str] = None
     tokens_used: Optional[int] = None
     response_time_ms: Optional[int] = None
     message_metadata: Optional[Dict[str, Any]] = None

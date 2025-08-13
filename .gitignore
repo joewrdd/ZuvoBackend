@@ -157,3 +157,11 @@ postgresql_data/
 
 # Docker
 docker-compose.override.yml
+
+# Migrations
+alembic/MIGRATIONS.md
+
+# Testing
+POSTMAN_TESTING_GUIDE.md
+
+

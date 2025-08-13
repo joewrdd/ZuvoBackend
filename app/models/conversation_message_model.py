@@ -35,7 +35,7 @@ class ConversationMessage(SQLModel, table=True):
     original_content: Optional[str] = Field(default=None)  # Store original if edited
     
     # AI-specific fields
-    model_used: Optional[str] = Field(default=None, max_length=100)  # Which AI model was used for this response
+    ai_model_used: Optional[str] = Field(default=None, max_length=100)  # Which AI model was used for this response
     tokens_used: Optional[int] = Field(default=None)  # Token count for this message
     response_time_ms: Optional[int] = Field(default=None)  # How long the AI took to respond
     

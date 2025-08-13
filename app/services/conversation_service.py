@@ -56,7 +56,7 @@ class ConversationService:
         conversation_id: uuid.UUID,
         role: MessageRole,
         content: str,
-        model_used: Optional[str] = None,
+        ai_model_used: Optional[str] = None,
         tokens_used: Optional[int] = None,
         response_time_ms: Optional[int] = None,
         message_metadata: Optional[Dict[str, Any]] = None
@@ -67,7 +67,7 @@ class ConversationService:
             conversation_id=conversation_id,
             role=role,
             content=content,
-            model_used=model_used,
+            ai_model_used=ai_model_used,
             tokens_used=tokens_used,
             response_time_ms=response_time_ms,
             message_metadata=message_metadata,
