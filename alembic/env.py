@@ -24,6 +24,7 @@ from app.models.conversation_model import Conversation
 from app.models.conversation_message_model import ConversationMessage
 from app.models.notification_model import Notification
 from app.models.bot_model import Bot
+from app.models.avatar_model import Avatar, UserAvatar
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.

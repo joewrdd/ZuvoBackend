@@ -9,6 +9,7 @@ from app.api.routes.post_routes import post_router
 from app.api.routes.follow_routes import follow_router
 from app.api.routes.user_routes import user_router
 from app.api.routes.websocket_routes import websocket_router, notification_router
+from app.api.routes.avatar_routes import avatar_router
 from bot.shared.bot_routes import bot_router
 from app.core.config import settings
 from app.db.session import init_db
@@ -60,5 +61,6 @@ app.include_router(follow_router)
 app.include_router(user_router)
 app.include_router(websocket_router)
 app.include_router(notification_router)
+app.include_router(avatar_router)
 app.include_router(bot_router)
  
