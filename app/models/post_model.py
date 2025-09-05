@@ -31,6 +31,14 @@ class Post(SQLModel, table=True):
     visibility: PostVisibility = Field(default=PostVisibility.PUBLIC)
     location: Optional[str] = Field(default=None, max_length=255)
     
+    # AI Analysis Fields
+    content_embedding: Optional[str] = Field(default=None)  # Cohere embedding as vector(1024) in DB
+    ai_categories: Optional[List[str]] = Field(default=None, sa_column=Column(JSON))
+    ai_sentiment_score: Optional[float] = Field(default=0.0)  # -1.0 to 1.0
+    ai_quality_score: Optional[float] = Field(default=0.0)   # 0.0 to 1.0
+    ai_authenticity_score: Optional[float] = Field(default=0.0)  # 0.0 to 1.0
+    embedding_generated_at: Optional[datetime] = Field(default=None)
+    
     # Timestamps
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)

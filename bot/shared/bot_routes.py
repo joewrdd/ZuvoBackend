@@ -30,7 +30,13 @@ class ChatResponse(BaseModel):
     recommended_posts: List[Dict[str, Any]]
     total_posts_found: int
     search_successful: bool
+    search_method: Optional[str] = None
     error: Optional[str] = None
+
+
+class EnhancedChatRequest(BaseModel):
+    message: str
+    use_vector_search: bool = True
 
 
 
@@ -93,6 +99,93 @@ async def bot_health_check():
             "error": str(e),
             "message": "Bot is experiencing issues"
         }
+
+
+@bot_router.post("/chat/enhanced", response_model=ChatResponse)
+async def enhanced_chat_with_bot(
+    request: EnhancedChatRequest,
+    current_user: User = Depends(get_current_user)
+):
+    """
+    Enhanced chat endpoint with vector similarity search
+    
+    This endpoint uses semantic search with embeddings to find more relevant
+    content recommendations based on user queries.
+    """
+    try:
+        if not request.message.strip():
+            raise HTTPException(status_code=400, detail="Message cannot be empty")
+        
+        user_id = str(current_user.id)
+        
+        if request.use_vector_search:
+            # Use enhanced search service
+            from app.services.enhanced_search_service import create_enhanced_search_service
+            from bot.helper.ai_analyzer_service import ai_analyzer
+            
+            # Analyze user intent first
+            user_intent = ai_analyzer.analyze_user_intent(request.message)
+            
+            # Create enhanced search service
+            search_service = create_enhanced_search_service(user_id)
+            
+            # Perform vector-enhanced search
+            result = await search_service.search_with_vector_similarity(
+                request.message, user_intent
+            )
+            
+            return ChatResponse(**result)
+        else:
+            # Fallback to traditional search
+            recommendation_bot = bot_manager.get_user_recommendation_bot(user_id)
+            result = await recommendation_bot.get_recommendations(
+                request.message, user_id
+            )
+            result["search_method"] = "traditional"
+            
+            return ChatResponse(**result)
+        
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Enhanced bot error: {str(e)}")
+
+
+@bot_router.get("/embeddings/stats")
+async def get_embedding_statistics(current_user: User = Depends(get_current_user)):
+    """Get statistics about embedding processing"""
+    try:
+        from app.services.embedding_processor import embedding_processor
+        
+        stats = await embedding_processor.get_embedding_stats()
+        return {
+            "status": "success",
+            "statistics": stats
+        }
+        
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Error getting embedding stats: {str(e)}")
+
+
+@bot_router.post("/embeddings/process")
+async def trigger_embedding_processing(
+    limit: Optional[int] = None,
+    current_user: User = Depends(get_current_user)
+):
+    """Trigger background embedding processing"""
+    try:
+        from app.services.embedding_processor import embedding_processor
+        
+        # Run processing in background
+        import asyncio
+        task = asyncio.create_task(embedding_processor.process_post_embeddings(limit))
+        
+        return {
+            "status": "started",
+            "message": f"Embedding processing started for {limit or 'all'} posts",
+            "limit": limit
+        }
+        
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Error starting embedding processing: {str(e)}")
 
 
 @bot_router.post("/buddy/chat")

@@ -19,6 +19,12 @@ email-validator==2.1.0.post1
 
 # AI/Bot Dependencies
 openai>=1.52.0
+cohere>=5.0.0
+
+# Vector Database & Caching
+pgvector==0.2.5
+redis>=5.0.0
+numpy>=1.24.0
 
 # Development & Testing (optional)
 pytest==7.4.3

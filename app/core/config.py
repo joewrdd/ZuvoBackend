@@ -45,6 +45,15 @@ class Settings(BaseSettings):
     OPENROUTER_DEFAULT_MODEL: str = "deepseek/deepseek-chat-v3-0324"
     OPENROUTER_SITE_URL: str = "https://zuvo.app"
     OPENROUTER_SITE_NAME: str = "Zuvo Bot"
+    
+    # Cohere API Configuration (for embeddings)
+    COHERE_API: str
+    COHERE_MODEL: str = "embed-english-v3.0"
+    
+    # Redis Configuration (for caching)
+    REDIS_HOST: str = "localhost"
+    REDIS_PORT: int = 6379
+    REDIS_DB: int = 0
 
     @computed_field  # type: ignore[prop-decorator]
     @property
