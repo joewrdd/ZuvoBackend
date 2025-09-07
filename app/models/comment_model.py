@@ -17,23 +17,19 @@ class Comment(SQLModel, table=True):
     parent_comment_id: Optional[uuid.UUID] = Field(default=None, foreign_key="comment.id")
     content: str = Field(sa_column=Column(Text))
     
-    # Timestamps
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)
     deleted_at: Optional[datetime] = Field(default=None)
     
-    # Relationships
     post: Optional["Post"] = Relationship(back_populates="comments") 
     user: Optional["User"] = Relationship(back_populates="comments")
     
-    # Self-referencing relationship for nested comments
     parent_comment: Optional["Comment"] = Relationship(
         back_populates="replies",
         sa_relationship_kwargs={"remote_side": "Comment.id"}
     )
     replies: List["Comment"] = Relationship(back_populates="parent_comment")
     
-    # Likes on comments
     likes: List["Like"] = Relationship(
         back_populates="comment",
         sa_relationship_kwargs={"primaryjoin": "and_(Comment.id == Like.likeable_id, Like.likeable_type == 'comment')", "foreign_keys": "[Like.likeable_id]"}

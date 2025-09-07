@@ -1,4 +1,5 @@
 import uuid
+import asyncio
 from datetime import datetime
 from typing import Optional, List, Tuple
 
@@ -7,26 +8,28 @@ from sqlmodel import Session, select, and_, func
 from app.models.follow_model import Follow, FollowStatus
 from app.models.user_model import User
 from app.schemas.follow_schema import UserFollowInfo, FollowCounts
+from app.services.realtime_notification_service import realtime_notification_service
 
 class FollowService:
     
+    # --- Follow User ---
     def follow_user(self, db: Session, follower_id: uuid.UUID, following_id: uuid.UUID) -> Tuple[Follow, str]:
         """
-        Follow a user or send follow request.
+        Follow A User Or Send Follow Request.
         Returns (Follow object, action_taken)
         """
-        # Check if trying to follow themselves
+        # --- Check If Trying To Follow Themselves ---
         if follower_id == following_id:
             raise ValueError("Cannot follow yourself")
         
-        # Check if users exist
+        # --- Check If Users Exist ---
         follower = db.get(User, follower_id)
         following = db.get(User, following_id)
         
         if not follower or not following:
             raise ValueError("User not found")
         
-        # Check if already following or request exists
+        # --- Check If Already Following Or Request Exists ---
         existing_follow = db.exec(
             select(Follow).where(
                 and_(
@@ -42,9 +45,9 @@ class FollowService:
             elif existing_follow.status == FollowStatus.PENDING:
                 raise ValueError("Follow request already sent")
         
-        # Create follow relationship
+        # --- Create Follow Relationship ---
         if following.private_account:
-            # Private account - create pending request
+            # --- Private Account - Create Pending Request ---
             follow = Follow(
                 follower_id=follower_id,
                 following_id=following_id,
@@ -52,7 +55,7 @@ class FollowService:
             )
             action = "request_sent"
         else:
-            # Public account - immediate follow
+            # --- Public Account - Immediate Follow ---
             follow = Follow(
                 follower_id=follower_id,
                 following_id=following_id,
@@ -65,15 +68,13 @@ class FollowService:
         db.refresh(follow)
         
         try:
-            from app.websocket.sync_notifier import create_and_send_follow_notification
-            
-            create_and_send_follow_notification(
-                db=db,
-                follower_id=follower.id,
-                following_id=following.id,
-                follower_name=f"{follower.first_name} {follower.last_name}",
-                follower_username=follower.username,
-                is_private_account=following.private_account
+            # --- Send Follow Notification Using The New Multi-Server Realtime Service ---
+            asyncio.create_task(
+                realtime_notification_service.send_follow_request_notification(
+                    db=db,
+                    follower=follower,
+                    following=following
+                )
             )
                 
         except Exception as e:
@@ -83,8 +84,9 @@ class FollowService:
         
         return follow, action
     
+    # --- Unfollow User ---
     def unfollow_user(self, db: Session, follower_id: uuid.UUID, following_id: uuid.UUID) -> bool:
-        """Unfollow a user or cancel follow request"""
+        """Unfollow A User Or Cancel Follow Request"""
         follow = db.exec(
             select(Follow).where(
                 and_(
@@ -101,8 +103,9 @@ class FollowService:
         db.commit()
         return True
     
+    # --- Accept Follow Request ---
     def accept_follow_request(self, db: Session, request_id: uuid.UUID, user_id: uuid.UUID) -> Follow:
-        """Accept a follow request (only if you're the one being followed)"""
+        """Accept A Follow Request (Only If You're The One Being Followed)"""
         follow = db.get(Follow, request_id)
         
         if not follow:
@@ -121,13 +124,30 @@ class FollowService:
         db.commit()
         db.refresh(follow)
         
-        # For now, let's skip the notification here to focus on the basic follow case
-        # TODO: Add follow accepted notification
+        try:
+            # --- Send Follow Accepted Notification Using The New Realtime Service ---
+            follower = db.get(User, follow.follower_id)
+            following = db.get(User, follow.following_id)
+            
+            if follower and following:
+                asyncio.create_task(
+                    realtime_notification_service.send_follow_accepted_notification(
+                        db=db,
+                        follower=follower,
+                        following=following
+                    )
+                )
+                
+        except Exception as e:
+            import logging
+            logger = logging.getLogger(__name__)
+            logger.error(f"Failed to send follow accepted notification: {e}")
         
         return follow
     
+    # --- Decline Follow Request ---
     def decline_follow_request(self, db: Session, request_id: uuid.UUID, user_id: uuid.UUID) -> bool:
-        """Decline a follow request (only if you're the one being followed)"""
+        """Decline A Follow Request (Only If You're The One Being Followed)"""
         follow = db.get(Follow, request_id)
         
         if not follow:
@@ -143,8 +163,9 @@ class FollowService:
         db.commit()
         return True
     
+    # --- Get Followers ---
     def get_followers(self, db: Session, user_id: uuid.UUID, skip: int = 0, limit: int = 20) -> List[User]:
-        """Get followers of a user (only accepted follows)"""
+        """Get Followers Of A User (Only Accepted Follows)"""
         statement = (
             select(User)
             .join(Follow, Follow.follower_id == User.id)
@@ -160,8 +181,9 @@ class FollowService:
         
         return db.exec(statement).all()
     
+    # --- Get Following ---
     def get_following(self, db: Session, user_id: uuid.UUID, skip: int = 0, limit: int = 20) -> List[User]:
-        """Get users that a user is following (only accepted follows)"""
+        """Get Users That A User Is Following (Only Accepted Follows)"""
         statement = (
             select(User)
             .join(Follow, Follow.following_id == User.id)
@@ -177,8 +199,9 @@ class FollowService:
         
         return db.exec(statement).all()
     
+    # --- Get Follow Requests ---
     def get_follow_requests(self, db: Session, user_id: uuid.UUID, skip: int = 0, limit: int = 20) -> List[Follow]:
-        """Get pending follow requests for a user"""
+        """Get Pending Follow Requests For A User"""
         statement = (
             select(Follow)
             .where(
@@ -193,15 +216,16 @@ class FollowService:
         
         follows = db.exec(statement).all()
         
-        # Load follower data
+        # --- Load Follower Data ---
         for follow in follows:
             follow.follower = db.get(User, follow.follower_id)
         
         return follows
     
+    # --- Get Follow Counts ---
     def get_follow_counts(self, db: Session, user_id: uuid.UUID) -> FollowCounts:
-        """Get follow counts for a user"""
-        # Count followers
+        """Get Follow Counts For A User"""
+        # --- Count Followers ---
         followers_count = db.exec(
             select(func.count(Follow.id)).where(
                 and_(
@@ -211,7 +235,7 @@ class FollowService:
             )
         ).one()
         
-        # Count following
+        # --- Count Following ---
         following_count = db.exec(
             select(func.count(Follow.id)).where(
                 and_(
@@ -221,7 +245,7 @@ class FollowService:
             )
         ).one()
         
-        # Count pending requests (only for the user themselves)
+        # --- Count Pending Requests (Only For The User Themselves) ---
         pending_requests_count = db.exec(
             select(func.count(Follow.id)).where(
                 and_(
@@ -237,8 +261,9 @@ class FollowService:
             pending_requests_count=pending_requests_count
         )
     
+    # --- Is Following ---
     def is_following(self, db: Session, follower_id: uuid.UUID, following_id: uuid.UUID) -> bool:
-        """Check if user A is following user B (accepted relationship)"""
+        """Check If User A Is Following User B (Accepted Relationship)"""
         follow = db.exec(
             select(Follow).where(
                 and_(
@@ -251,8 +276,9 @@ class FollowService:
         
         return follow is not None
     
+    # --- Get Follow Status ---
     def get_follow_status(self, db: Session, follower_id: uuid.UUID, following_id: uuid.UUID) -> Optional[FollowStatus]:
-        """Get the follow status between two users"""
+        """Get The Follow Status Between Two Users"""
         follow = db.exec(
             select(Follow).where(
                 and_(
@@ -264,15 +290,16 @@ class FollowService:
         
         return follow.status if follow else None
     
+    # --- Can View User ---
     def can_view_user(self, db: Session, viewer_id: Optional[uuid.UUID], target_user_id: uuid.UUID) -> bool:
-        """Check if a user can view another user's content"""
+        """Check If A User Can View Another User's Content"""
         if not viewer_id:
-            # Not logged in - can only view public accounts
+            # --- Not Logged In - Can Only View Public Accounts ---
             user = db.get(User, target_user_id)
             return user and not user.private_account
         
         if viewer_id == target_user_id:
-            # Can always view your own profile
+            # --- Can Always View Your Own Profile ---
             return True
         
         target_user = db.get(User, target_user_id)
@@ -280,11 +307,10 @@ class FollowService:
             return False
         
         if not target_user.private_account:
-            # Public account - anyone can view
+            # --- Public Account - Anyone Can View ---
             return True
         
-        # Private account - only followers can view
+        # --- Private Account - Only Followers Can View ---
         return self.is_following(db, viewer_id, target_user_id)
 
-# Create instance
 follow_crud = FollowService() 

@@ -12,7 +12,7 @@ from app.schemas.conversation_message_schema import ConversationMessageCreate
 
 
 class ConversationService:
-    
+    # --- Get Or Create Conversation ---
     @staticmethod
     def get_or_create_conversation(
         db: Session, 
@@ -20,9 +20,9 @@ class ConversationService:
         bot_id: uuid.UUID,
         title: str = "New Conversation"
     ) -> Conversation:
-        """Get the active conversation for a user-bot pair, or create a new one"""
+        """Get The Active Conversation For A User-Bot Pair, Or Create A New One"""
         
-        # Try to find an active conversation first
+        # --- Try To Find An Active Conversation First ---
         conversation = db.exec(
             select(Conversation)
             .where(
@@ -37,7 +37,7 @@ class ConversationService:
         if conversation:
             return conversation
         
-        # Create new conversation if none exists
+        # --- Create New Conversation If None Exists ---
         conversation = Conversation(
             user_id=user_id,
             bot_id=bot_id,
@@ -50,6 +50,7 @@ class ConversationService:
         db.refresh(conversation)
         return conversation
     
+    # --- Save Message ---
     @staticmethod
     def save_message(
         db: Session,
@@ -61,7 +62,7 @@ class ConversationService:
         response_time_ms: Optional[int] = None,
         message_metadata: Optional[Dict[str, Any]] = None
     ) -> ConversationMessage:
-        """Save a message to the conversation"""
+        """Save A Message To The Conversation"""
         
         message = ConversationMessage(
             conversation_id=conversation_id,
@@ -76,7 +77,7 @@ class ConversationService:
         
         db.add(message)
         
-        # Update conversation metadata
+        # --- Update Conversation Metadata ---
         conversation = db.get(Conversation, conversation_id)
         if conversation:
             conversation.message_count = conversation.message_count + 1
@@ -88,13 +89,14 @@ class ConversationService:
         db.refresh(message)
         return message
     
+    # --- Get Conversation History ---
     @staticmethod
     def get_conversation_history(
         db: Session, 
         conversation_id: uuid.UUID, 
         limit: int = 20
     ) -> List[ConversationMessage]:
-        """Get recent messages from a conversation"""
+        """Get Recent Messages From A Conversation"""
         
         messages = db.exec(
             select(ConversationMessage)
@@ -108,13 +110,14 @@ class ConversationService:
         
         return list(messages)
     
+    # --- Get User Conversations ---
     @staticmethod
     def get_user_conversations(
         db: Session, 
         user_id: uuid.UUID,
         limit: int = 10
     ) -> List[Conversation]:
-        """Get user's recent conversations"""
+        """Get User's Recent Conversations"""
         
         conversations = db.exec(
             select(Conversation)
@@ -128,9 +131,10 @@ class ConversationService:
         
         return list(conversations)
     
+    # --- Archive Conversation ---
     @staticmethod
     def archive_conversation(db: Session, conversation_id: uuid.UUID) -> Optional[Conversation]:
-        """Archive a conversation"""
+        """Archive A Conversation"""
         
         conversation = db.get(Conversation, conversation_id)
         if conversation:
@@ -142,9 +146,10 @@ class ConversationService:
         
         return conversation
     
+    # --- Delete Conversation ---
     @staticmethod
     def delete_conversation(db: Session, conversation_id: uuid.UUID) -> bool:
-        """Soft delete a conversation"""
+        """Soft Delete A Conversation"""
         
         conversation = db.get(Conversation, conversation_id)
         if conversation:
@@ -156,13 +161,14 @@ class ConversationService:
         
         return False
     
+    # --- Update Conversation Summary ---
     @staticmethod
     def update_conversation_summary(
         db: Session, 
         conversation_id: uuid.UUID, 
         summary: str
     ) -> Optional[Conversation]:
-        """Update conversation summary (AI-generated)"""
+        """Update Conversation Summary (AI-Generated)"""
         
         conversation = db.get(Conversation, conversation_id)
         if conversation:

@@ -14,13 +14,15 @@ from app.db.session import get_db
 from app.models.user_model import User
 from app.schemas.user_schema import TokenPayload
 
+# --- Password Context ---
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
 
 
+# --- Create Access Token ---
 def create_access_token(subject: Union[str, Any], expires_delta: Optional[timedelta] = None) -> str:
     """
-    Create a JWT access token
+    Create A JWT Access Token
     """
     expire = datetime.now(UTC) + expires_delta if expires_delta \
         else datetime.now(UTC) + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
@@ -30,23 +32,26 @@ def create_access_token(subject: Union[str, Any], expires_delta: Optional[timede
     return encoded_jwt
 
 
+# --- Verify Password ---
 def verify_password(plain_password: str, hashed_password: str) -> bool:
     """
-    Verify a password against a hash
+    Verify A Password Against A Hash
     """
     return pwd_context.verify(plain_password, hashed_password)
 
 
+# --- Get Password Hash ---
 def get_password_hash(password: str) -> str:
     """
-    Hash a password
+    Hash A Password
     """
     return pwd_context.hash(password)
 
 
+# --- Get Current User ---
 async def get_current_user(db: Session = Depends(get_db), token: str = Depends(oauth2_scheme)) -> User:
     """
-    Get the current user from the token
+    Get The Current User From The Token
     """
     try:
         payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
@@ -62,19 +67,20 @@ async def get_current_user(db: Session = Depends(get_db), token: str = Depends(o
     return user  # noqa
 
 
+# --- Validate Password ---
 def validate_password(password: str, confirm_password: str) -> str | None:
     """
-    Validate password complexity and matching.
-    Returns None if valid, or an error message if invalid.
+    Validate Password Complexity And Matching.
+    Returns None If Valid, Or An Error Message If Invalid. 
     """
-    # Check if passwords match
+    # --- Check If Passwords Match ---
     if password != confirm_password:
         return "Passwords do not match"
 
-    # Define allowed special characters
+    # --- Define Allowed Special Characters ---
     allowed_special_chars = "!@#$%^&*(),.?\":{}|<>-"
 
-    # Check for complexity requirements
+    # --- Check For Complexity Requirements ---
     has_uppercase = bool(re.search(r'[A-Z]', password))
     has_lowercase = bool(re.search(r'[a-z]', password))
     has_digit = bool(re.search(r'\d', password))
@@ -83,7 +89,7 @@ def validate_password(password: str, confirm_password: str) -> str | None:
     if not (has_uppercase and has_lowercase and has_digit and has_special):
         return "Password must contain at least one uppercase letter, one lowercase letter, one number, and one special character"
 
-    # Check for non-allowed characters
+    # --- Check For Non-Allowed Characters ---
     allowed_chars = set(allowed_special_chars + 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789')
     for char in password:
         if char not in allowed_chars:

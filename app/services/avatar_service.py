@@ -9,6 +9,7 @@ class AvatarCRUD:
     def __init__(self):
         self.model = Avatar
 
+    # --- Create Avatar ---
     def create(self, db: Session, obj_in: AvatarCreate) -> Avatar:
         db_obj = self.model(**obj_in.model_dump())
         db.add(db_obj)
@@ -16,13 +17,16 @@ class AvatarCRUD:
         db.refresh(db_obj)
         return db_obj
 
+    # --- Get Avatar ---
     def get(self, db: Session, avatar_id: uuid.UUID) -> Optional[Avatar]:
         return db.get(self.model, avatar_id)
 
+    # --- Get All Avatars ---
     def get_all(self, db: Session, skip: int = 0, limit: int = 100) -> List[Avatar]:
         statement = select(self.model).where(self.model.deleted_at.is_(None)).offset(skip).limit(limit)
         return db.exec(statement).all()
 
+    # --- Get Avatar By Type ---
     def get_by_type(self, db: Session, avatar_type: AvatarType) -> List[Avatar]:
         statement = select(self.model).where(
             self.model.avatar_type == avatar_type,
@@ -30,6 +34,7 @@ class AvatarCRUD:
         )
         return db.exec(statement).all()
 
+    # --- Get Available Avatars ---
     def get_available(self, db: Session) -> List[Avatar]:
         statement = select(self.model).where(
             self.model.available > 0,
@@ -37,6 +42,7 @@ class AvatarCRUD:
         )
         return db.exec(statement).all()
 
+    # --- Update Avatar ---
     def update(self, db: Session, db_obj: Avatar, obj_in: AvatarUpdate) -> Avatar:
         update_data = obj_in.model_dump(exclude_unset=True)
         for field, value in update_data.items():
@@ -48,6 +54,7 @@ class AvatarCRUD:
         db.refresh(db_obj)
         return db_obj
 
+    # --- Remove Avatar ---
     def remove(self, db: Session, avatar_id: uuid.UUID) -> bool:
         db_obj = db.get(self.model, avatar_id)
         if not db_obj:
@@ -57,13 +64,14 @@ class AvatarCRUD:
         db.commit()
         return True
 
+    # --- Get User Avatars ---
     def get_user_avatars(self, db: Session, user_id: uuid.UUID) -> List[UserAvatar]:
         statement = select(UserAvatar).where(UserAvatar.user_id == user_id)
         return db.exec(statement).all()
 
+    # --- Purchase Avatar ---
     def purchase_avatar(self, db: Session, user_id: uuid.UUID, avatar_id: uuid.UUID) -> UserAvatar:
-        """Purchase an avatar for a user"""
-        # Check if user already owns this avatar
+        # --- Check If User Already Owns This Avatar ---
         existing = db.exec(
             select(UserAvatar).where(
                 UserAvatar.user_id == user_id,
@@ -74,7 +82,7 @@ class AvatarCRUD:
         if existing:
             raise ValueError("User already owns this avatar")
         
-        # Check if avatar exists and is available
+        # --- Check If Avatar Exists And Is Available ---
         avatar = self.get(db, avatar_id)
         if not avatar:
             raise ValueError("Avatar not found")
@@ -82,13 +90,13 @@ class AvatarCRUD:
         if avatar.available <= 0:
             raise ValueError("Avatar is not available")
         
-        # Create user avatar
+        # --- Create User Avatar ---
         user_avatar = UserAvatar(
             user_id=user_id,
             avatar_id=avatar_id
         )
         
-        # Decrease availability
+        # --- Decrease Availability ---
         avatar.available -= 1
         
         db.add(user_avatar)
@@ -98,15 +106,15 @@ class AvatarCRUD:
         
         return user_avatar
 
+    # --- Set Active Avatar ---
     def set_active_avatar(self, db: Session, user_id: uuid.UUID, avatar_id: uuid.UUID) -> bool:
-        """Set an avatar as active for a user"""
-        # First, deactivate all user's avatars
+        # --- First, Deactivate All User's Avatars ---
         user_avatars = self.get_user_avatars(db, user_id)
         for user_avatar in user_avatars:
             user_avatar.is_active = False
             db.add(user_avatar)
         
-        # Find and activate the specified avatar
+        # --- Find And Activate The Specified Avatar ---
         target_avatar = db.exec(
             select(UserAvatar).where(
                 UserAvatar.user_id == user_id,

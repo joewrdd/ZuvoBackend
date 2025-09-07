@@ -20,10 +20,8 @@ from app.models.avatar_model import Avatar, AvatarType, UserAvatar
 from app.schemas.avatar_schema import AvatarCreate
 from app.services.avatar_service import avatar_crud
 
-def seed_avatars():
-    """Seed the database with avatar data from the frontend"""
-    
-    # Avatar data converted from frontend constants
+def seed_avatars():    
+    # Avatar Data Converted From Frontend Constants
     avatars_data = [
         {
             "name": "Zawaiin",
@@ -235,26 +233,27 @@ def seed_avatars():
     ]
     
     with Session(engine) as db:
-        print("Starting avatar seeding...")
+        print("========= Starting Avatar Seeding ==========")
         
-        # Check if avatars already exist
+        # Check If Avatars Already Exist
         existing_avatars = avatar_crud.get_all(db, limit=1000)
         if existing_avatars:
-            print(f"Found {len(existing_avatars)} existing avatars. Skipping seed.")
+            print(f"Found {len(existing_avatars)} Existing Avatars. Skipping Seed.")
+            print("========= Avatar Seeding Completed ==========")
             return
         
-        # Create avatars
+        # Create Avatars
         created_count = 0
         for avatar_data in avatars_data:
             try:
                 avatar_create = AvatarCreate(**avatar_data)
                 avatar = avatar_crud.create(db, avatar_create)
                 created_count += 1
-                print(f"Created avatar: {avatar.name}")
+                print(f"Created Avatar: {avatar.name}")
             except Exception as e:
-                print(f"Error creating avatar {avatar_data['name']}: {e}")
+                print(f"Error Creating Avatar {avatar_data['name']}: {e}")
         
-        print(f"Successfully created {created_count} avatars!")
+        print(f"Successfully Created {created_count} Avatars!!!!!!!!!!")
 
 if __name__ == "__main__":
     seed_avatars()

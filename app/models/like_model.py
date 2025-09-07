@@ -17,16 +17,13 @@ class LikeableType(str, Enum):
 class Like(SQLModel, table=True):
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
     user_id: uuid.UUID = Field(foreign_key="user.id")
-    likeable_id: uuid.UUID = Field()  # Can be post_id or comment_id
-    likeable_type: LikeableType = Field()  # "post" or "comment"
+    likeable_id: uuid.UUID = Field()  
+    likeable_type: LikeableType = Field() 
     
-    # Timestamp
     created_at: datetime = Field(default_factory=datetime.utcnow)
     
-    # Relationships
     user: Optional["User"] = Relationship(back_populates="likes")
     
-    # Polymorphic relationships (these will be populated based on likeable_type)
     post: Optional["Post"] = Relationship(
         back_populates="likes",
         sa_relationship_kwargs={"primaryjoin": "and_(Like.likeable_id == Post.id, Like.likeable_type == 'post')", "foreign_keys": "[Like.likeable_id]", "viewonly": True}

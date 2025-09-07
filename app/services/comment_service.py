@@ -13,14 +13,15 @@ class CommentCRUD:
     def __init__(self):
         self.model = Comment
 
+    # --- Create Comment ---
     def create(self, db: Session, obj_in: CommentCreate, user_id: uuid.UUID) -> Comment:
-        """Create a new comment"""
-        # Verify the post exists
+        """Create A New Comment"""
+        # --- Verify The Post Exists ---
         post = db.get(Post, obj_in.post_id)
         if not post or post.deleted_at:
             raise ValueError("Post not found or deleted")
         
-        # If it's a reply, verify the parent comment exists
+        # --- If It's A Reply, Verify The Parent Comment Exists ---
         if obj_in.parent_comment_id:
             parent_comment = db.get(Comment, obj_in.parent_comment_id)
             if not parent_comment or parent_comment.deleted_at:
@@ -46,13 +47,15 @@ class CommentCRUD:
         
         return db_obj
 
+    # --- Get Comment By ID ---
     def get(self, db: Session, comment_id: uuid.UUID) -> Optional[Comment]:
-        """Get a single comment by ID"""
+        """Get A Single Comment By ID"""
         comment = db.get(self.model, comment_id)
         if not comment or comment.deleted_at:
             return None
         return comment
 
+    # --- Get Comments By Post ID ---
     def get_by_post(
         self, 
         db: Session, 
@@ -61,7 +64,7 @@ class CommentCRUD:
         limit: int = 50,
         include_replies: bool = True
     ) -> List[Comment]:
-        """Get comments for a specific post"""
+        """Get Comments For A Specific Post"""
         query = select(self.model).where(
             and_(
                 self.model.post_id == post_id,
@@ -70,7 +73,7 @@ class CommentCRUD:
         )
         
         if not include_replies:
-            # Only get top-level comments (no parent)
+            # --- Only Get Top-Level Comments (No Parent) ---
             query = query.where(self.model.parent_comment_id.is_(None))
         
         query = query.order_by(self.model.created_at.asc()).offset(skip).limit(limit)
@@ -78,6 +81,7 @@ class CommentCRUD:
         results = db.exec(query)
         return results.all()
 
+    # --- Get Replies To A Specific Comment ---
     def get_replies(
         self, 
         db: Session, 
@@ -85,7 +89,7 @@ class CommentCRUD:
         skip: int = 0, 
         limit: int = 20
     ) -> List[Comment]:
-        """Get replies to a specific comment"""
+        """Get Replies To A Specific Comment"""
         query = select(self.model).where(
             and_(
                 self.model.parent_comment_id == parent_comment_id,
@@ -96,8 +100,9 @@ class CommentCRUD:
         results = db.exec(query)
         return results.all()
 
+    # --- Update Comment ---
     def update(self, db: Session, db_obj: Comment, obj_in: CommentUpdate) -> Comment:
-        """Update a comment"""
+        """Update A Comment"""
         update_data = obj_in.model_dump(exclude_unset=True)
         
         for field, value in update_data.items():
@@ -110,8 +115,9 @@ class CommentCRUD:
         db.refresh(db_obj)
         return db_obj
 
+    # --- Remove Comment ---
     def remove(self, db: Session, comment_id: uuid.UUID) -> bool:
-        """Soft delete a comment"""
+        """Soft Delete A Comment"""
         db_obj = db.get(self.model, comment_id)
         if not db_obj:
             return False
@@ -121,8 +127,9 @@ class CommentCRUD:
         db.commit()
         return True
 
+    # --- Get Like Count ---
     def get_like_count(self, db: Session, comment_id: uuid.UUID) -> int:
-        """Get the number of likes for a comment"""
+        """Get The Number Of Likes For A Comment"""
         result = db.exec(
             select(func.count(Like.id)).where(
                 and_(
@@ -133,8 +140,9 @@ class CommentCRUD:
         )
         return result.first() or 0
 
+    # --- Is Liked By User ---
     def is_liked_by_user(self, db: Session, comment_id: uuid.UUID, user_id: uuid.UUID) -> bool:
-        """Check if a comment is liked by a specific user"""
+        """Check If A Comment Is Liked By A Specific User"""
         result = db.exec(
             select(Like).where(
                 and_(
@@ -146,21 +154,22 @@ class CommentCRUD:
         )
         return result.first() is not None
 
+    # --- Get Comment Tree ---
     def get_comment_tree(self, db: Session, post_id: uuid.UUID) -> List[Comment]:
-        """Get all comments for a post in a tree structure"""
+        """Get All Comments For A Post In A Tree Structure"""
         # Get all comments for the post
         all_comments = self.get_by_post(db, post_id, limit=1000)
         
-        # Build the tree structure
+        # --- Build The Tree Structure ---
         comment_dict = {comment.id: comment for comment in all_comments}
         tree = []
         
         for comment in all_comments:
             if comment.parent_comment_id is None:
-                # Top-level comment
+                # --- Top-Level Comment ---
                 tree.append(comment)
             else:
-                # Reply - add to parent's replies
+                # --- Reply - Add To Parent's Replies ---
                 parent = comment_dict.get(comment.parent_comment_id)
                 if parent:
                     if not hasattr(parent, 'replies'):
@@ -169,31 +178,34 @@ class CommentCRUD:
         
         return tree
 
+    # --- Can Edit Comment ---
     def can_edit_comment(self, comment: Comment, user_id: uuid.UUID) -> bool:
-        """Check if a user can edit a comment"""
+        """Check If A User Can Edit A Comment"""
         return comment.user_id == user_id
 
+    # --- Can Delete Comment ---
     def can_delete_comment(self, comment: Comment, user_id: uuid.UUID) -> bool:
-        """Check if a user can delete a comment"""
-        # User can delete their own comments
-        # TODO: Add admin/moderator permissions here
+        """Check If A User Can Delete A Comment"""
+        # --- User Can Delete Their Own Comments ---
+        # TODO: Add Admin/Moderator Permissions Here
         return comment.user_id == user_id
 
+    # --- Send Comment Notification ---
     def _send_comment_notification(self, db: Session, comment: Comment, commenter_user_id: uuid.UUID):
-        """Send real-time notification for new comments"""
+        """Send Real-Time Notification For New Comments"""
         import asyncio
         from app.services.realtime_notification_service import realtime_notification_service
         from app.models.user_model import User
 
-        # Get commenter user
+        # --- Get Commenter User ---
         commenter = db.get(User, commenter_user_id)
         if not commenter:
             return
 
         if comment.parent_comment_id:
-            # This is a reply to another comment
+            # --- This Is A Reply To Another Comment ---
             parent_comment = db.get(Comment, comment.parent_comment_id)
-            if parent_comment and parent_comment.user_id != commenter_user_id:  # Don't notify self-replies
+            if parent_comment and parent_comment.user_id != commenter_user_id:  # --- Don't Notify Self-Replies ---
                 parent_comment_owner = db.get(User, parent_comment.user_id)
                 if parent_comment_owner:
                     asyncio.create_task(
@@ -207,9 +219,9 @@ class CommentCRUD:
                         )
                     )
         else:
-            # This is a top-level comment on a post
+            # --- This Is A Top-Level Comment On A Post ---
             post = db.get(Post, comment.post_id)
-            if post and post.user_id != commenter_user_id:  # Don't notify self-comments
+            if post and post.user_id != commenter_user_id:  # --- Don't Notify Self-Comments ---
                 post_owner = db.get(User, post.user_id)
                 if post_owner:
                     asyncio.create_task(
@@ -223,5 +235,4 @@ class CommentCRUD:
                         )
                     )
 
-# Create a single instance to be used throughout the application
 comment_crud = CommentCRUD() 

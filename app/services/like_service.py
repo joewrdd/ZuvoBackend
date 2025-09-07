@@ -12,6 +12,7 @@ class LikeCRUD:
     def __init__(self):
         self.model = Like
 
+    # --- Toggle Like ---
     def toggle_like(
         self, 
         db: Session, 
@@ -20,23 +21,23 @@ class LikeCRUD:
         user_id: uuid.UUID
     ) -> Tuple[bool, int]:
         """
-        Toggle like on a post or comment.
+        Toggle Like On A Post Or Comment.
         Returns (is_liked, total_like_count)
         """
-        # Check if the target exists
+        # --- Check If The Target Exists ---
         if not self._target_exists(db, likeable_id, likeable_type):
             raise ValueError(f"{likeable_type.value.title()} not found")
         
-        # Check if like already exists
+        # --- Check If Like Already Exists ---
         existing_like = self.get_user_like(db, likeable_id, likeable_type, user_id)
         
         if existing_like:
-            # Unlike - remove the like
+            # --- Unlike - Remove The Like ---
             db.delete(existing_like)
             db.commit()
             is_liked = False
         else:
-            # Like - create new like
+            # --- Like - Create New Like ---
             like_data = LikeCreate(
                 likeable_id=likeable_id,
                 likeable_type=likeable_type
@@ -56,11 +57,12 @@ class LikeCRUD:
                 logger = logging.getLogger(__name__)
                 logger.error(f"Failed to send like notification: {e}")
         
-        # Get updated like count
+        # --- Get Updated Like Count ---
         like_count = self.get_like_count(db, likeable_id, likeable_type)
         
         return is_liked, like_count
 
+    # --- Get User Like ---
     def get_user_like(
         self, 
         db: Session, 
@@ -68,7 +70,7 @@ class LikeCRUD:
         likeable_type: LikeableType, 
         user_id: uuid.UUID
     ) -> Optional[Like]:
-        """Get a specific user's like on a post or comment"""
+        """Get A Specific User's Like On A Post Or Comment"""
         result = db.exec(
             select(self.model).where(
                 and_(
@@ -80,13 +82,14 @@ class LikeCRUD:
         )
         return result.first()
 
+    # --- Get Like Count ---
     def get_like_count(
         self, 
         db: Session, 
         likeable_id: uuid.UUID, 
         likeable_type: LikeableType
     ) -> int:
-        """Get total like count for a post or comment"""
+        """Get Total Like Count For A Post Or Comment"""
         result = db.exec(
             select(func.count(self.model.id)).where(
                 and_(
@@ -97,6 +100,7 @@ class LikeCRUD:
         )
         return result.first() or 0
 
+    # --- Is Liked By User ---
     def is_liked_by_user(
         self, 
         db: Session, 
@@ -104,9 +108,10 @@ class LikeCRUD:
         likeable_type: LikeableType, 
         user_id: uuid.UUID
     ) -> bool:
-        """Check if a user has liked a specific post or comment"""
+        """Check If A User Has Liked A Specific Post Or Comment"""
         return self.get_user_like(db, likeable_id, likeable_type, user_id) is not None
 
+    # --- Get User Likes ---
     def get_user_likes(
         self, 
         db: Session, 
@@ -115,7 +120,7 @@ class LikeCRUD:
         skip: int = 0, 
         limit: int = 50
     ) -> list[Like]:
-        """Get all likes by a user, optionally filtered by type"""
+        """Get All Likes By A User, Optionally Filtered By Type"""
         query = select(self.model).where(self.model.user_id == user_id)
         
         if likeable_type:
@@ -126,6 +131,7 @@ class LikeCRUD:
         results = db.exec(query)
         return results.all()
 
+    # --- Get Post Likes ---
     def get_post_likes(
         self, 
         db: Session, 
@@ -133,7 +139,7 @@ class LikeCRUD:
         skip: int = 0, 
         limit: int = 50
     ) -> list[Like]:
-        """Get all likes for a specific post"""
+        """Get All Likes For A Specific Post"""
         query = select(self.model).where(
             and_(
                 self.model.likeable_id == post_id,
@@ -144,6 +150,7 @@ class LikeCRUD:
         results = db.exec(query)
         return results.all()
 
+    # --- Get Comment Likes ---
     def get_comment_likes(
         self, 
         db: Session, 
@@ -151,7 +158,7 @@ class LikeCRUD:
         skip: int = 0, 
         limit: int = 50
     ) -> list[Like]:
-        """Get all likes for a specific comment"""
+        """Get All Likes For A Specific Comment"""
         query = select(self.model).where(
             and_(
                 self.model.likeable_id == comment_id,
@@ -162,8 +169,9 @@ class LikeCRUD:
         results = db.exec(query)
         return results.all()
 
+    # --- Remove All User Likes ---
     def remove_all_user_likes(self, db: Session, user_id: uuid.UUID) -> int:
-        """Remove all likes by a user (for account deletion)"""
+        """Remove All Likes By A User (For Account Deletion)"""
         user_likes = db.exec(
             select(self.model).where(self.model.user_id == user_id)
         ).all()
@@ -175,13 +183,14 @@ class LikeCRUD:
         db.commit()
         return count
 
+    # --- Target Exists ---
     def _target_exists(
         self, 
         db: Session, 
         likeable_id: uuid.UUID, 
         likeable_type: LikeableType
     ) -> bool:
-        """Check if the target post or comment exists"""
+        """Check If The Target Post Or Comment Exists"""
         if likeable_type == LikeableType.POST:
             post = db.get(Post, likeable_id)
             return post is not None and post.deleted_at is None
@@ -190,6 +199,7 @@ class LikeCRUD:
             return comment is not None and comment.deleted_at is None
         return False
 
+    # --- Get Engagement Stats ---
     def get_engagement_stats(
         self, 
         db: Session, 
@@ -197,7 +207,7 @@ class LikeCRUD:
         likeable_type: LikeableType,
         user_id: Optional[uuid.UUID] = None
     ) -> dict:
-        """Get engagement statistics for a post or comment"""
+        """Get Engagement Statistics For A Post Or Comment"""
         like_count = self.get_like_count(db, likeable_id, likeable_type)
         is_liked = False
         
@@ -209,6 +219,7 @@ class LikeCRUD:
             "is_liked_by_user": is_liked
         }
 
+    # --- Send Like Notification ---
     def _send_like_notification(
         self, 
         db: Session, 
@@ -216,18 +227,18 @@ class LikeCRUD:
         likeable_type: LikeableType, 
         liker_user_id: uuid.UUID
     ):
-        """Send real-time notification for likes"""
+        """Send Real-Time Notification For Likes"""
         import asyncio
         from app.services.realtime_notification_service import realtime_notification_service
         from app.models.user_model import User
 
-        # Get liker user
+        # --- Get Liker User ---
         liker = db.get(User, liker_user_id)
         if not liker:
             return
         
         if likeable_type == LikeableType.POST:
-            # Post liked notification
+            # --- Post Liked Notification ---
             post = db.get(Post, likeable_id)
             if post and post.user_id != liker_user_id:  # Don't notify self-likes
                 post_owner = db.get(User, post.user_id)
@@ -243,7 +254,7 @@ class LikeCRUD:
                     )
         
         elif likeable_type == LikeableType.COMMENT:
-            # Comment liked notification
+            # --- Comment Liked Notification ---
             comment = db.get(Comment, likeable_id)
             if comment and comment.user_id != liker_user_id:  # Don't notify self-likes
                 comment_owner = db.get(User, comment.user_id)
@@ -258,5 +269,4 @@ class LikeCRUD:
                         )
                     )
 
-# Create a single instance to be used throughout the application
 like_crud = LikeCRUD() 

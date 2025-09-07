@@ -4,7 +4,7 @@ from app.core.config import settings
 
 
 class OpenRouterClient:
-    """OpenRouter AI client using OpenAI SDK"""
+    """OpenRouter AI Client Using OpenAI SDK"""
     
     def __init__(self):
         self.client = OpenAI(
@@ -22,7 +22,7 @@ class OpenRouterClient:
         **kwargs
     ) -> str:
         """
-        Send a chat completion request to OpenRouter
+        Send A Chat Completion Request To OpenRouter
         
         Args:
             messages: List of message dictionaries with 'role' and 'content'
@@ -49,7 +49,7 @@ class OpenRouterClient:
     
     def simple_chat(self, prompt: str, model: Optional[str] = None) -> str:
         """
-        Simple chat interface for single prompts
+        Simple Chat Interface For Single Prompts
         
         Args:
             prompt: The user's message/question
@@ -63,7 +63,7 @@ class OpenRouterClient:
     
     def chat_with_context(self, messages: List[Dict[str, str]], model: Optional[str] = None) -> str:
         """
-        Chat with conversation context/history
+        Chat With Conversation Context/History
         
         Args:
             messages: List of message dictionaries including conversation history
@@ -75,5 +75,4 @@ class OpenRouterClient:
         return self.chat_completion(messages, model)
 
 
-# Create a global instance for easy importing
 openrouter_client = OpenRouterClient() 

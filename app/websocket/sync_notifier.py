@@ -10,12 +10,12 @@ from app.websocket.connection_manager import connection_manager
 
 logger = logging.getLogger(__name__)
 
-# Global thread pool for async operations
+# Global Thread Pool For Async Operations
 _thread_pool = ThreadPoolExecutor(max_workers=2)
 
 
 def _run_async_in_thread(coro):
-    """Run an async coroutine in a background thread with its own event loop"""
+    """Run An Async Coroutine In A Background Thread With Its Own Event Loop"""
     def run_in_thread():
         try:
             loop = asyncio.new_event_loop()
@@ -29,44 +29,44 @@ def _run_async_in_thread(coro):
             return None
     
     future = _thread_pool.submit(run_in_thread)
-    # Don't wait for the result to avoid blocking
+    # Don't Wait For The Result To Avoid Blocking
     return future
 
 
 async def _send_websocket_message_async(message: dict, user_id: uuid.UUID):
-    """Actually send the WebSocket message (async)"""
+    """Actually Send The WebSocket Message (Async)"""
     try:
         await connection_manager.send_personal_message(message, user_id)
-        logger.info(f"✅ Sent WebSocket notification to user {user_id}")
+        logger.info(f"========= Sent WebSocket Notification To User {user_id} ==========")
     except Exception as e:
-        logger.error(f"❌ Failed to send WebSocket message: {e}")
+        logger.error(f"========= Failed To Send WebSocket Message: {e} ==========")
 
 
 def send_websocket_notification_sync(notification: NotificationRead):
     """
-    Send a notification via WebSocket from a synchronous context
+    Send A Notification Via WebSocket From A Synchronous Context
     """
     try:
-        # Check if user is online
+        # Check If User Is Online
         if connection_manager.is_user_online(notification.user_id):
-            logger.info(f"🔄 User {notification.user_id} is online, sending WebSocket notification: {notification.title}")
+            logger.info(f"========= User {notification.user_id} Is Online, Sending WebSocket Notification: {notification.title} ==========")
             
-            # Create WebSocket message 
+            # Create WebSocket Message 
             websocket_message = WebSocketNotification(
                 type="notification",
                 data=notification
             ).model_dump(mode='json')
             
-            # Send the message in a background thread
+            # Send The Message In A Background Thread
             _run_async_in_thread(
                 _send_websocket_message_async(websocket_message, notification.user_id)
             )
             
         else:
-            logger.info(f"📱 User {notification.user_id} is offline, notification saved to database")
+            logger.info(f"========= User {notification.user_id} Is Offline, Notification Saved To Database ==========")
             
     except Exception as e:
-        logger.error(f"Failed to send WebSocket notification: {e}")
+        logger.error(f"========= Failed To Send WebSocket Notification: {e} ==========")
 
 
 def create_and_send_follow_notification(
@@ -78,14 +78,14 @@ def create_and_send_follow_notification(
     is_private_account: bool
 ):
     """
-    Create and send a follow notification synchronously
+    Create And Send A Follow Notification Synchronously
     """
     try:
         from app.services.notification_service import notification_crud
         from app.models.notification_model import NotificationType
         from app.schemas.notification_schema import NotificationCreate
         
-        # Create notification in database
+        # Create Notification In Database
         if is_private_account:
             title = "New Follow Request"
             message = f"{follower_name} (@{follower_username}) wants to follow you"
@@ -110,9 +110,9 @@ def create_and_send_follow_notification(
         )
         
         notification = notification_crud.create(db, notification_create)
-        logger.info(f"✅ Created follow notification: {notification.id}")
+        logger.info(f"========= Created Follow Notification: {notification.id} ==========")
         
-        # Convert to read schema
+        # Convert To Read Schema
         notification_read = NotificationRead(
             id=notification.id,
             user_id=notification.user_id,
@@ -129,11 +129,11 @@ def create_and_send_follow_notification(
             updated_at=notification.updated_at
         )
         
-        # Try to send via WebSocket
+        # Try To Send Via WebSocket
         send_websocket_notification_sync(notification_read)
         
         return notification
         
     except Exception as e:
-        logger.error(f"❌ Failed to create follow notification: {e}")
+        logger.error(f"========= Failed To Create Follow Notification: {e} ==========")
         return None 

@@ -20,7 +20,6 @@ class Follow(SQLModel, table=True):
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)
     
-    # Relationships
     follower: "User" = Relationship(
         back_populates="following_relationships",
         sa_relationship_kwargs={"foreign_keys": "[Follow.follower_id]"}
@@ -31,7 +30,6 @@ class Follow(SQLModel, table=True):
     )
     
     class Config:
-        # Ensure unique combination of follower and following
         table_args = (
             {"sqlite_autoincrement": True},
         ) 

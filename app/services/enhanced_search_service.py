@@ -16,31 +16,32 @@ logger = logging.getLogger(__name__)
 
 
 class EnhancedSearchService:
-    """Advanced search service with vector similarity and multi-signal ranking"""
+    """Advanced Search Service With Vector Similarity And Multi-Signal Ranking"""
     
     def __init__(self, user_id: str):
         self.user_id = user_id
-        self.vector_similarity_threshold = 0.7  # Minimum cosine similarity for relevance
-        self.max_vector_results = 50  # Limit vector search results
-        self.max_final_results = 10   # Final ranked results to return
+        self.vector_similarity_threshold = 0.7  # --- Minimum Cosine Similarity For Relevance ---
+        self.max_vector_results = 50  # --- Limit Vector Search Results ---
+        self.max_final_results = 10   # --- Final Ranked Results To Return ---
     
+    # --- Search With Vector Similarity ---
     async def search_with_vector_similarity(
         self, 
         user_message: str, 
         user_intent: Dict[str, Any]
     ) -> Dict[str, Any]:
         """
-        Main search method combining vector similarity with traditional filters
+        Main Search Method Combining Vector Similarity With Traditional Filters
         
         Args:
-            user_message: Original user query
-            user_intent: Analyzed user intent from AI
+            user_message: Original User Query
+            user_intent: Analyzed User Intent From AI
             
         Returns:
-            Dict with search results and metadata
+            Dict With Search Results And Metadata
         """
         try:
-            # Step 1: Check cache for similar intents
+            # Step 1: Check Cache For Similar Intents
             intent_hash = redis_cache.generate_intent_hash(user_intent)
             cached_results = await redis_cache.get_cached_search_results(intent_hash)
             
@@ -48,17 +49,17 @@ class EnhancedSearchService:
                 logger.info(f"Returning cached results for intent: {intent_hash}")
                 return cached_results
             
-            # Step 2: Check for similar cached intents
+            # Step 2: Check For Similar Cached Intents
             similar_intent_hash = await redis_cache.find_similar_cached_intents(user_intent)
             if similar_intent_hash:
                 similar_results = await redis_cache.get_cached_search_results(similar_intent_hash)
                 if similar_results:
                     logger.info(f"Returning similar cached results: {similar_intent_hash}")
-                    # Cache this intent with same results
+                    # Cache This Intent With Same Results
                     await redis_cache.cache_search_results(intent_hash, similar_results)
                     return similar_results
             
-            # Step 3: Generate query embedding
+            # Step 3: Generate Query Embedding
             query_embedding = await cohere_service.generate_embedding(
                 user_message, 
                 input_type="search_query"
@@ -66,28 +67,29 @@ class EnhancedSearchService:
             
             if not query_embedding:
                 logger.warning("Failed to generate query embedding, falling back to traditional search")
+                # --- Fallback To Traditional Search ---
                 return await self._fallback_traditional_search(user_intent)
             
-            # Step 4: Vector similarity search
+            # Step 4: Vector Similarity Search
             vector_candidates = await self._vector_similarity_search(query_embedding, user_intent)
             
             if not vector_candidates:
-                logger.info("No vector candidates found, trying traditional search")
+                logger.info("No Vector Candidates Found, Trying Traditional Search")
                 traditional_results = await self._fallback_traditional_search(user_intent)
                 await self._cache_results(intent_hash, user_intent, traditional_results)
                 return traditional_results
             
-            # Step 5: Hybrid ranking with multiple signals
+            # Step 5: Hybrid Ranking With Multiple Signals
             ranked_posts = await self._multi_signal_ranking(
                 vector_candidates, user_intent, user_message
             )
             
-            # Step 6: Format final results
+            # Step 6: Format Final Results
             final_results = await self._format_search_results(
                 ranked_posts, user_message, user_intent
             )
             
-            # Step 7: Cache results
+            # Step 7: Cache Results
             await self._cache_results(intent_hash, user_intent, final_results)
             
             return final_results
@@ -102,20 +104,19 @@ class EnhancedSearchService:
         user_intent: Dict[str, Any]
     ) -> List[Dict[str, Any]]:
         """
-        Perform vector similarity search using pgvector
+        Perform Vector Similarity Search Using pgvector
         
         Args:
-            query_embedding: Query vector from Cohere
-            user_intent: User intent for additional filtering
+            query_embedding: Query Vector From Cohere
+            user_intent: User Intent For Additional Filtering
             
         Returns:
-            List of candidate posts with similarity scores
+            List Of Candidate Posts With Similarity Scores
         """
         try:
             
             with Session(engine) as db:
-                # Vector similarity query using cosine distance
-                # Note: pgvector uses <=> for cosine distance (0 = identical, 2 = opposite)
+                # Vector Similarity Query Using Cosine Distance
                 query = text("""
                     SELECT 
                         p.id,
@@ -146,8 +147,7 @@ class EnhancedSearchService:
                     LIMIT :limit
                 """)
                 
-                # Convert similarity threshold to distance threshold
-                # Cosine similarity 0.7 -> cosine distance 0.6 (roughly)
+                # Convert Similarity Threshold To Distance Threshold
                 max_distance = 2 * (1 - self.vector_similarity_threshold)
                 
                 result = db.execute(query, {
@@ -191,15 +191,15 @@ class EnhancedSearchService:
         user_message: str
     ) -> List[Dict[str, Any]]:
         """
-        Re-rank candidates using multiple signals
+        Re-rank Candidates Using Multiple Signals
         
         Args:
-            candidates: Posts from vector search
-            user_intent: User intent analysis
+            candidates: Posts From Vector Search
+            user_intent: User Intent Analysis
             user_message: Original query
             
         Returns:
-            Re-ranked posts with relevance scores
+            Re-ranked Posts With Relevance Scores
         """
         try:
             if not candidates:
@@ -208,16 +208,16 @@ class EnhancedSearchService:
             user_preferences = await self._get_user_preferences()
             
             for post in candidates:
-                # Calculate composite relevance score
+                # --- Calculate Composite Relevance Score ---
                 relevance_score = await self._calculate_relevance_score(
                     post, user_intent, user_preferences
                 )
                 post["final_relevance_score"] = relevance_score
                 
-                # Add ranking explanation
+                # --- Add Ranking Explanation ---
                 post["ranking_factors"] = self._explain_ranking(post, user_intent)
             
-            # Sort by final relevance score
+            # --- Sort By Final Relevance Score ---
             ranked_posts = sorted(
                 candidates, 
                 key=lambda x: x["final_relevance_score"], 
@@ -237,7 +237,7 @@ class EnhancedSearchService:
         user_preferences: Dict[str, Any]
     ) -> float:
         """
-        Calculate final relevance score using weighted signals
+        Calculate Final Relevance Score Using Weighted Signals
         
         Args:
             post: Post data
@@ -249,67 +249,67 @@ class EnhancedSearchService:
         """
         score = 0.0
         
-        # Vector similarity (35% weight) - primary signal
+        # Vector Similarity (35% Weight) - Primary Signal
         vector_sim = post.get("vector_similarity", 0.0)
         score += 0.35 * vector_sim
         
-        # Geographic relevance (20% weight)
+        # Geographic Relevance (20% Weight)
         geo_score = self._calculate_geographic_relevance(
             post.get("location", ""), 
             user_intent.get("locations", [])
         )
         score += 0.20 * geo_score
         
-        # Content quality (15% weight)
+        # Content Quality (15% Weight)
         quality_score = post.get("ai_quality_score", 0.5)
         authenticity_score = post.get("ai_authenticity_score", 0.5)
         content_score = (quality_score + authenticity_score) / 2
         score += 0.15 * content_score
         
-        # Social proof (15% weight)
+        # Social Proof (15% Weight)
         social_score = self._calculate_social_proof_score(post.get("like_count", 0))
         score += 0.15 * social_score
         
-        # Recency (10% weight)
+        # Recency (10% Weight)
         recency_score = self._calculate_recency_score(post.get("created_at"))
         score += 0.10 * recency_score
         
-        # User preference alignment (5% weight)
+        # User Preference Alignment (5% Weight)
         preference_score = self._calculate_preference_alignment(post, user_preferences)
         score += 0.05 * preference_score
         
-        return min(1.0, max(0.0, score))  # Clamp between 0 and 1
+        return min(1.0, max(0.0, score))  # Clamp Between 0 And 1
     
     def _calculate_geographic_relevance(self, post_location: str, intent_locations: List[str]) -> float:
-        """Calculate geographic relevance score"""
+        """Calculate Geographic Relevance Score"""
         if not post_location or not intent_locations:
-            return 0.5  # Neutral score if no location data
+            return 0.5  # Neutral Score If No Location Data
         
         post_location_lower = post_location.lower()
         for intent_location in intent_locations:
             if intent_location.lower() in post_location_lower:
-                return 1.0  # Perfect match
-            # Partial matching could be improved with geolocation services
+                return 1.0  # Perfect Match
+            # Partial Matching Could Be Improved With Geolocation Services
         
-        return 0.2  # Low score if no geographic match
+        return 0.2  # Low Score If No Geographic Match
     
     def _calculate_social_proof_score(self, like_count: int) -> float:
-        """Calculate social proof score based on engagement"""
-        # Normalize like count to 0-1 scale using log function
+        """Calculate Social Proof Score Based On Engagement"""
+        # Normalize Like Count To 0-1 Scale Using Log Function
         import math
         if like_count <= 0:
             return 0.0
-        # Log scale: 1 like = 0.3, 10 likes = 0.6, 100 likes = 0.9
+        # Log Scale: 1 Like = 0.3, 10 Likes = 0.6, 100 Likes = 0.9
         return min(1.0, math.log10(like_count + 1) / 3)
     
     def _calculate_recency_score(self, created_at: datetime) -> float:
-        """Calculate recency score - newer posts get higher scores"""
+        """Calculate Recency Score - Newer Posts Get Higher Scores"""
         if not created_at:
             return 0.5
         
         days_old = (datetime.utcnow() - created_at).days
-        # Posts older than 365 days get very low score
-        # Recent posts (< 30 days) get high score
+        # Posts Older Than 365 Days Get Very Low Score
+        # Recent Posts (< 30 Days) Get High Score
         if days_old <= 7:
             return 1.0
         elif days_old <= 30:
@@ -322,21 +322,21 @@ class EnhancedSearchService:
             return 0.2
     
     def _calculate_preference_alignment(self, post: Dict[str, Any], preferences: Dict[str, Any]) -> float:
-        """Calculate alignment with user preferences"""
+        """Calculate Alignment With User Preferences"""
         if not preferences:
             return 0.5
         
-        # This is a placeholder - in practice, you'd match against:
-        # - Preferred categories
-        # - Followed users
-        # - Previous interaction patterns
+        # This Is A Placeholder - In Practice, You'd Match Against:
+        # - Preferred Categories
+        # - Followed Users
+        # - Previous Interaction Patterns
         preferred_categories = preferences.get("categories", [])
         post_categories = post.get("ai_categories", [])
         
         if not preferred_categories or not post_categories:
             return 0.5
         
-        # Calculate category overlap
+        # Calculate Category Overlap
         overlap = set(preferred_categories).intersection(set(post_categories))
         if overlap:
             return len(overlap) / len(set(preferred_categories).union(set(post_categories)))
@@ -344,7 +344,7 @@ class EnhancedSearchService:
         return 0.3
     
     def _explain_ranking(self, post: Dict[str, Any], user_intent: Dict[str, Any]) -> Dict[str, str]:
-        """Generate explanation for why post was ranked"""
+        """Generate Explanation For Why Post Was Ranked"""
         factors = {}
         
         vector_sim = post.get("vector_similarity", 0.0)
@@ -374,7 +374,7 @@ class EnhancedSearchService:
         preferences = await redis_cache.get_cached_user_preferences(self.user_id)
         
         if not preferences:
-            # Generate preferences from user's interaction history
+            # Generate Preferences From User's Interaction History
             preferences = await self._generate_user_preferences()
             if preferences:
                 await redis_cache.cache_user_preferences(self.user_id, preferences)
@@ -382,10 +382,10 @@ class EnhancedSearchService:
         return preferences or {}
     
     async def _generate_user_preferences(self) -> Dict[str, Any]:
-        """Generate user preferences from interaction history"""
+        """Generate User Preferences From Interaction History"""
         try:
             with Session(engine) as db:
-                # Get user's liked posts to infer preferences
+                # Get User's Liked Posts To Infer Preferences
                 query = text("""
                     SELECT p.ai_categories, p.location, COUNT(*) as interaction_count
                     FROM post p
@@ -412,7 +412,7 @@ class EnhancedSearchService:
                     if row.location:
                         location_counts[row.location] = location_counts.get(row.location, 0) + row.interaction_count
                 
-                # Get top preferences
+                # Get Top Preferences
                 top_categories = sorted(category_counts.items(), key=lambda x: x[1], reverse=True)[:5]
                 top_locations = sorted(location_counts.items(), key=lambda x: x[1], reverse=True)[:3]
                 
@@ -432,12 +432,12 @@ class EnhancedSearchService:
         user_message: str,
         user_intent: Dict[str, Any]
     ) -> Dict[str, Any]:
-        """Format final search results"""
+        """Format Final Search Results"""
         try:
-            # Generate AI response explaining the recommendations
+            # Generate AI Response Explaining The Recommendations
             response = await self._generate_ai_response(ranked_posts, user_message, user_intent)
             
-            # Format posts for frontend
+            # Format Posts For Frontend
             formatted_posts = []
             for post in ranked_posts:
                 formatted_post = {
@@ -487,9 +487,9 @@ class EnhancedSearchService:
         user_message: str,
         user_intent: Dict[str, Any]
     ) -> str:
-        """Generate AI response using the existing AI analyzer"""
+            """Generate AI Response Using The Existing AI Analyzer"""
         try:
-            # Use existing AI analyzer to generate response
+            # Use Existing AI Analyzer To Generate Response
             response = ai_analyzer.generate_recommendation_response(
                 user_message, user_intent, posts
             )
@@ -499,19 +499,19 @@ class EnhancedSearchService:
             return f"I found {len(posts)} relevant posts for you! Check them out for some great insights and experiences from the community."
     
     async def _fallback_traditional_search(self, user_intent: Dict[str, Any]) -> Dict[str, Any]:
-        """Fallback to traditional keyword-based search"""
+        """Fallback To Traditional Keyword-Based Search"""
         try:
             from bot.helper.recommendation_service import RecommendationService
             
-            # Use existing traditional search
+            # Use Existing Traditional Search
             traditional_service = RecommendationService(self.user_id)
             
-            # Create a simple query from intent
+            # Create A Simple Query From Intent
             query_parts = []
             if user_intent.get("keywords"):
-                query_parts.extend(user_intent["keywords"][:3])  # Top 3 keywords
+                query_parts.extend(user_intent["keywords"][:3])  # Top 3 Keywords
             if user_intent.get("locations"):
-                query_parts.extend(user_intent["locations"][:2])  # Top 2 locations
+                query_parts.extend(user_intent["locations"][:2])  # Top 2 Locations
             
             simple_query = " ".join(query_parts) if query_parts else "lifestyle inspiration"
             
@@ -536,19 +536,17 @@ class EnhancedSearchService:
         user_intent: Dict[str, Any],
         results: Dict[str, Any]
     ):
-        """Cache search results and intent pattern"""
+        """Cache Search Results And Intent Pattern"""
         try:
-            # Cache the results
+            # Cache The Results
             await redis_cache.cache_search_results(intent_hash, results)
             
-            # Cache the intent pattern for similarity matching
+            # Cache The Intent Pattern For Similarity Matching
             await redis_cache.cache_intent_pattern(user_intent, intent_hash)
             
         except Exception as e:
             logger.error(f"Error caching results: {str(e)}")
 
 
-# Factory function for creating service instances
 def create_enhanced_search_service(user_id: str) -> EnhancedSearchService:
-    """Create an enhanced search service instance for a user"""
     return EnhancedSearchService(user_id)

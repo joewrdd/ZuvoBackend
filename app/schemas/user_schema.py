@@ -6,7 +6,6 @@ from pydantic import EmailStr
 from sqlmodel import SQLModel, Field
 
 
-# Base user fields (shared across schemas)
 class UserBase(SQLModel):
     username: str = Field(max_length=50)
     email: EmailStr = Field(max_length=255)
@@ -14,11 +13,9 @@ class UserBase(SQLModel):
     last_name: str = Field(max_length=100)
 
 
-# For user registration
 class UserCreate(UserBase):
     password: str = Field(min_length=8, max_length=40)
     confirm_password: str = Field(min_length=8, max_length=40)
-    # Optional fields for registration
     bio: Optional[str] = Field(default=None, max_length=500)
     date_of_birth: Optional[datetime] = Field(default=None)
     location: Optional[str] = Field(default=None, max_length=100)
@@ -26,7 +23,6 @@ class UserCreate(UserBase):
     private_account: Optional[bool] = Field(default=False)
 
 
-# For reading full user data (private profile)
 class UserRead(UserBase):
     id: uuid.UUID
     bio: Optional[str] = None
@@ -42,7 +38,6 @@ class UserRead(UserBase):
     last_active_at: Optional[datetime] = None
 
 
-# For public profile views (limited info)
 class UserPublic(SQLModel):
     id: uuid.UUID
     username: str
@@ -57,7 +52,6 @@ class UserPublic(SQLModel):
     created_at: datetime
 
 
-# For updating user profile
 class UserUpdate(SQLModel):
     username: Optional[str] = Field(default=None, max_length=50)
     first_name: Optional[str] = Field(default=None, max_length=100)
@@ -71,18 +65,15 @@ class UserUpdate(SQLModel):
     private_account: Optional[bool] = Field(default=None)
 
 
-# For token authentication
 class Token(SQLModel):
     access_token: str
     token_type: str
 
 
-# For token payload
 class TokenPayload(SQLModel):
     sub: Optional[str] = None
 
 
-# For login
 class UserLogin(SQLModel):
     email: EmailStr
     password: str

@@ -18,17 +18,17 @@ logger = logging.getLogger(__name__)
 
 
 class WebSocketAuth:
-    """WebSocket authentication handler"""
+    """WebSocket Authentication Handler"""
     
     @staticmethod
     def get_token_from_websocket(websocket: WebSocket) -> Optional[str]:
-        """Extract JWT token from WebSocket connection
+        """Extract JWT Token From WebSocket Connection
         
-        Token can be provided in:
+        Token Can Be Provided In:
         1. Query parameters: ?token=your_token_here
         2. Headers: Authorization: Bearer your_token_here (if supported by client)
         """
-        # Try to get token from query parameters first
+        # Try To Get Token From Query Parameters First
         query_params = parse_qs(str(websocket.url.query))
         
         if "token" in query_params:
@@ -36,7 +36,7 @@ class WebSocketAuth:
             if token:
                 return token
         
-        # Try to get token from headers (some WebSocket clients support this)
+        # Try To Get Token From Headers (Some WebSocket Clients Support This)
         if "authorization" in websocket.headers:
             auth_header = websocket.headers["authorization"]
             if auth_header.startswith("Bearer "):
@@ -46,7 +46,7 @@ class WebSocketAuth:
     
     @staticmethod
     def verify_token(token: str) -> Optional[TokenPayload]:
-        """Verify and decode JWT token"""
+        """Verify And Decode JWT Token"""
         try:
             payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
             token_data = TokenPayload(**payload)
@@ -57,7 +57,7 @@ class WebSocketAuth:
     
     @staticmethod
     def get_user_from_db(db: Session, user_id: uuid.UUID) -> Optional[User]:
-        """Get user from database by ID"""
+        """Get User From Database By ID"""
         try:
             user = db.get(User, user_id)
             return user
@@ -68,10 +68,10 @@ class WebSocketAuth:
 
 async def get_websocket_user(websocket: WebSocket) -> User:
     """
-    WebSocket dependency to get authenticated user
-    Raises WebSocketException if authentication fails
+    WebSocket Dependency To Get Authenticated User
+    Raises WebSocketException If Authentication Fails
     """
-    # Extract token from WebSocket connection
+    # Extract Token From WebSocket Connection
     token = WebSocketAuth.get_token_from_websocket(websocket)
     
     if not token:
@@ -81,7 +81,7 @@ async def get_websocket_user(websocket: WebSocket) -> User:
             reason="Authentication token required"
         )
     
-    # Verify token
+    # Verify Token
     token_data = WebSocketAuth.verify_token(token)
     
     if not token_data or not token_data.sub:
@@ -91,8 +91,8 @@ async def get_websocket_user(websocket: WebSocket) -> User:
             reason="Invalid authentication token"
         )
     
-    # Get user from database
-    # Note: We need to create a database session here since WebSocket doesn't use regular dependencies
+    # Get User From Database
+    # Note: We Need To Create A Database Session Here Since WebSocket Doesn't Use Regular Dependencies
     with Session(bind=engine) as db:
         user = WebSocketAuth.get_user_from_db(db, uuid.UUID(token_data.sub))
         
@@ -109,9 +109,9 @@ async def get_websocket_user(websocket: WebSocket) -> User:
 
 async def authenticate_websocket_connection(websocket: WebSocket) -> Optional[User]:
     """
-    Authenticate WebSocket connection without raising exceptions
-    Returns User if authentication successful, None otherwise
-    Used for connections where we want to handle auth failures gracefully
+    Authenticate WebSocket Connection Without Raising Exceptions
+    Returns User If Authentication Successful, None Otherwise
+    Used For Connections Where We Want To Handle Auth Failures Gracefully
     """
     try:
         return await get_websocket_user(websocket)
@@ -123,5 +123,4 @@ async def authenticate_websocket_connection(websocket: WebSocket) -> Optional[Us
         return None
 
 
-# Import engine here to avoid circular imports
 from app.db.session import engine 

@@ -7,16 +7,16 @@ logger = logging.getLogger(__name__)
 
 
 class CohereEmbeddingService:
-    """Service for generating embeddings using Cohere's embed-english-v3.0 model"""
+    """Service For Generating Embeddings Using Cohere's embed-english-v3.0 model"""
     
     def __init__(self):
         self.client = cohere.Client(api_key=settings.COHERE_API)
         self.model = settings.COHERE_MODEL
-        self.dimensions = 1024  # embed-english-v3.0 produces 1024-dimensional vectors
+        self.dimensions = 1024  
     
     async def generate_embedding(self, text: str, input_type: str = "search_document") -> Optional[List[float]]:
         """
-        Generate embedding for a single text
+        Generate Embedding For A Single Text
         
         Args:
             text: Text to embed
@@ -26,7 +26,7 @@ class CohereEmbeddingService:
             List of floats representing the embedding, or None if error
         """
         try:
-            # Clean and truncate text if too long
+            # --- Clean And Truncate Text If Too Long ---
             cleaned_text = self._clean_text(text)
             
             if not cleaned_text.strip():
@@ -37,7 +37,7 @@ class CohereEmbeddingService:
                 texts=[cleaned_text],
                 model=self.model,
                 input_type=input_type,
-                truncate="END"  # Truncate from end if text is too long
+                truncate="END"  # --- Truncate From End If Text Is Too Long ---
             )
             
             if response.embeddings and len(response.embeddings) > 0:
@@ -52,7 +52,7 @@ class CohereEmbeddingService:
     
     async def generate_embeddings_batch(self, texts: List[str], input_type: str = "search_document") -> List[Optional[List[float]]]:
         """
-        Generate embeddings for multiple texts in a batch
+        Generate Embeddings For Multiple Texts In A Batch
         
         Args:
             texts: List of texts to embed
@@ -62,10 +62,10 @@ class CohereEmbeddingService:
             List of embeddings (each can be None if error occurred for that text)
         """
         try:
-            # Clean all texts
+            # --- Clean All Texts ---
             cleaned_texts = [self._clean_text(text) for text in texts]
             
-            # Filter out empty texts but keep track of original positions
+            # --- Filter Out Empty Texts But Keep Track Of Original Positions ---
             non_empty_texts = []
             text_indices = []
             
@@ -78,7 +78,7 @@ class CohereEmbeddingService:
                 logger.warning("No valid texts provided for batch embedding")
                 return [None] * len(texts)
             
-            # Generate embeddings for non-empty texts
+            # --- Generate Embeddings For Non-Empty Texts ---
             response = self.client.embed(
                 texts=non_empty_texts,
                 model=self.model,
@@ -86,7 +86,7 @@ class CohereEmbeddingService:
                 truncate="END"
             )
             
-            # Reconstruct result list with None for empty texts
+            # --- Reconstruct Result List With None For Empty Texts ---
             result = [None] * len(texts)
             for i, embedding_idx in enumerate(text_indices):
                 if i < len(response.embeddings):
@@ -100,7 +100,7 @@ class CohereEmbeddingService:
     
     def _clean_text(self, text: str, max_length: int = 2000) -> str:
         """
-        Clean and prepare text for embedding
+        Clean And Prepare Text For Embedding
         
         Args:
             text: Raw text to clean
@@ -112,10 +112,10 @@ class CohereEmbeddingService:
         if not text:
             return ""
         
-        # Remove excessive whitespace and newlines
+        # --- Remove Excessive Whitespace And Newlines ---
         cleaned = " ".join(text.split())
         
-        # Truncate if too long
+        # --- Truncate If Too Long ---
         if len(cleaned) > max_length:
             cleaned = cleaned[:max_length].rsplit(" ", 1)[0]  # Cut at word boundary
         
@@ -123,7 +123,7 @@ class CohereEmbeddingService:
     
     def calculate_similarity(self, embedding1: List[float], embedding2: List[float]) -> float:
         """
-        Calculate cosine similarity between two embeddings
+        Calculate Cosine Similarity Between Two Embeddings
         
         Args:
             embedding1: First embedding vector
@@ -135,11 +135,11 @@ class CohereEmbeddingService:
         try:
             import numpy as np
             
-            # Convert to numpy arrays
+            # --- Convert To Numpy Arrays ---
             vec1 = np.array(embedding1)
             vec2 = np.array(embedding2)
             
-            # Calculate cosine similarity
+            # --- Calculate Cosine Similarity ---
             dot_product = np.dot(vec1, vec2)
             norm1 = np.linalg.norm(vec1)
             norm2 = np.linalg.norm(vec2)
@@ -155,7 +155,7 @@ class CohereEmbeddingService:
     
     def embedding_to_db_format(self, embedding: List[float]) -> str:
         """
-        Convert embedding list to database-friendly string format for pgvector
+        Convert Embedding List To Database-Friendly String Format For Pgvector
         
         Args:
             embedding: List of float values
@@ -164,7 +164,7 @@ class CohereEmbeddingService:
             String representation suitable for pgvector storage
         """
         try:
-            # Convert to string format that pgvector expects: "[1.0,2.0,3.0,...]"
+            # --- Convert To String Format That Pgvector Expects: "[1.0,2.0,3.0,...]" ---
             return "[" + ",".join(map(str, embedding)) + "]"
         except Exception as e:
             logger.error(f"Error converting embedding to DB format: {str(e)}")
@@ -172,7 +172,7 @@ class CohereEmbeddingService:
     
     def embedding_from_db_format(self, db_embedding: str) -> Optional[List[float]]:
         """
-        Convert database string format back to embedding list
+        Convert Database String Format Back To Embedding List
         
         Args:
             db_embedding: String representation from database
@@ -186,7 +186,7 @@ class CohereEmbeddingService:
             if not db_embedding or db_embedding == "[]":
                 return None
             
-            # Parse the string as JSON array
+            # --- Parse The String As JSON Array ---
             embedding = json.loads(db_embedding)
             return [float(x) for x in embedding]
             
@@ -195,5 +195,4 @@ class CohereEmbeddingService:
             return None
 
 
-# Global instance for easy importing
 cohere_service = CohereEmbeddingService()

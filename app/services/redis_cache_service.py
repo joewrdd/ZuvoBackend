@@ -10,14 +10,14 @@ logger = logging.getLogger(__name__)
 
 
 class RedisCacheService:
-    """Redis-based caching service for search results and embeddings"""
+    """Redis-Based Caching Service For Search Results And Embeddings"""
     
     def __init__(self):
         self.redis_client: Optional[redis.Redis] = None
         self._initialize_client()
     
     def _initialize_client(self):
-        """Initialize Redis connection"""
+        """Initialize Redis Connection"""
         try:
             self.redis_client = redis.Redis(
                 host=settings.REDIS_HOST,
@@ -35,7 +35,7 @@ class RedisCacheService:
             self.redis_client = None
     
     async def is_connected(self) -> bool:
-        """Check if Redis is connected and available"""
+        """Check If Redis Is Connected And Available"""
         try:
             if not self.redis_client:
                 return False
@@ -52,7 +52,7 @@ class RedisCacheService:
         ttl_seconds: int = 3600
     ) -> bool:
         """
-        Cache search results for a specific user intent
+        Cache Search Results For A Specific User Intent
         
         Args:
             intent_hash: Unique hash of the user intent
@@ -88,7 +88,7 @@ class RedisCacheService:
     
     async def get_cached_search_results(self, intent_hash: str) -> Optional[Dict[str, Any]]:
         """
-        Retrieve cached search results for a user intent
+        Retrieve Cached Search Results For A User Intent
         
         Args:
             intent_hash: Unique hash of the user intent
@@ -134,7 +134,7 @@ class RedisCacheService:
             if not await self.is_connected():
                 return None
             
-            # Get all cached intent patterns
+            # Get All Cached Intent Patterns
             pattern_key = "intent_patterns:*"
             cached_patterns = await self.redis_client.keys(pattern_key)
             
@@ -156,7 +156,7 @@ class RedisCacheService:
                     cached_locations = set(cached_pattern.get("locations", []))
                     cached_category = cached_pattern.get("intent_category", "")
                     
-                    # Calculate similarity score
+                    # Calculate Similarity Score
                     similarity = self._calculate_intent_similarity(
                         current_keywords, cached_keywords,
                         current_locations, cached_locations,
@@ -183,7 +183,7 @@ class RedisCacheService:
     
     async def cache_intent_pattern(self, intent: Dict[str, Any], intent_hash: str) -> bool:
         """
-        Cache an intent pattern for future similarity matching
+        Cache An Intent Pattern For Future Similarity Matching
         
         Args:
             intent: User intent data
@@ -205,7 +205,7 @@ class RedisCacheService:
                 "cached_at": datetime.utcnow().isoformat()
             }
             
-            # Cache for 24 hours
+            # Cache For 24 Hours
             await self.redis_client.setex(
                 pattern_key, 
                 86400, 
@@ -223,10 +223,10 @@ class RedisCacheService:
         self, 
         post_id: str, 
         embedding: List[float], 
-        ttl_seconds: int = 604800  # 1 week
+        ttl_seconds: int = 604800  # 1 Week
     ) -> bool:
         """
-        Cache post embedding vector
+        Cache Post Embedding Vector
         
         Args:
             post_id: Unique post identifier
@@ -260,7 +260,7 @@ class RedisCacheService:
     
     async def get_cached_post_embedding(self, post_id: str) -> Optional[List[float]]:
         """
-        Retrieve cached post embedding
+        Retrieve Cached Post Embedding
         
         Args:
             post_id: Unique post identifier
@@ -290,10 +290,10 @@ class RedisCacheService:
         self, 
         user_id: str, 
         preferences: Dict[str, Any], 
-        ttl_seconds: int = 86400  # 1 day
+        ttl_seconds: int = 86400  # 1 Day
     ) -> bool:
         """
-        Cache user preferences for personalized search
+        Cache User Preferences For Personalized Search
         
         Args:
             user_id: User identifier
@@ -327,7 +327,7 @@ class RedisCacheService:
     
     async def get_cached_user_preferences(self, user_id: str) -> Optional[Dict[str, Any]]:
         """
-        Retrieve cached user preferences
+        Retrieve Cached User Preferences
         
         Args:
             user_id: User identifier
@@ -355,7 +355,7 @@ class RedisCacheService:
     # Utility Methods
     def generate_intent_hash(self, intent: Dict[str, Any]) -> str:
         """
-        Generate a unique hash for a user intent
+        Generate A Unique Hash For A User Intent
         
         Args:
             intent: User intent dictionary
@@ -363,7 +363,7 @@ class RedisCacheService:
         Returns:
             MD5 hash string
         """
-        # Create a deterministic string from intent
+        # Create A Deterministic String From Intent
         intent_string = json.dumps({
             "category": intent.get("intent_category", ""),
             "keywords": sorted(intent.get("keywords", [])),
@@ -381,15 +381,15 @@ class RedisCacheService:
         category1: str, category2: str
     ) -> float:
         """
-        Calculate similarity between two intents
+        Calculate Similarity Between Two Intents
         
         Returns:
             Similarity score between 0.0 and 1.0
         """
-        # Category match (40% weight)
+        # Category Match (40% Weight)
         category_score = 0.4 if category1 == category2 and category1 else 0.0
         
-        # Keyword overlap (40% weight)
+        # Keyword Overlap (40% Weight)
         if keywords1 and keywords2:
             keyword_intersection = len(keywords1.intersection(keywords2))
             keyword_union = len(keywords1.union(keywords2))
@@ -397,7 +397,7 @@ class RedisCacheService:
         else:
             keyword_score = 0.0
         
-        # Location overlap (20% weight)
+        # Location Overlap (20% Weight)
         if locations1 and locations2:
             location_intersection = len(locations1.intersection(locations2))
             location_union = len(locations1.union(locations2))
@@ -409,7 +409,7 @@ class RedisCacheService:
     
     async def clear_cache_pattern(self, pattern: str) -> int:
         """
-        Clear cache entries matching a pattern
+        Clear Cache Entries Matching A Pattern
         
         Args:
             pattern: Redis key pattern (e.g., "search_results:*")
@@ -434,7 +434,7 @@ class RedisCacheService:
     
     async def get_cache_stats(self) -> Dict[str, Any]:
         """
-        Get cache statistics
+        Get Cache Statistics
         
         Returns:
             Dictionary with cache statistics
@@ -465,5 +465,4 @@ class RedisCacheService:
             return {"connected": False, "error": str(e)}
 
 
-# Global instance for easy importing
 redis_cache = RedisCacheService()

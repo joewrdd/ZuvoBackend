@@ -14,15 +14,15 @@ class BuddyChatService:
     
     def __init__(self, user_id: str):
         self.user_id = user_id
-        self.max_history = 10  # Keep last 10 messages for context
+        self.max_history = 10  
     
     def chat(self, user_message: str, user_id: Optional[str] = None) -> Dict[str, Any]:
         """
-        Have a normal conversation with the user
+        Have A Normal Conversation With The User
         
         Args:
             user_message: The user's message
-            user_id: Optional user ID for personalization
+            user_id: Optional User ID For Personalization
             
         Returns:
             Dictionary with response and metadata
@@ -31,10 +31,10 @@ class BuddyChatService:
         
         with Session(engine) as db:
             try:
-                # Get or create conversation
+                # Get Or Create Conversation
                 user_uuid = uuid.UUID(self.user_id)
                 
-                # Get user's bot (assuming we get it from bot_manager)
+                # Get User's Bot (Assuming We Get It From Bot Manager)
                 from bot.shared.bot_manager import bot_manager
                 bot = bot_manager.get_user_database_bot(self.user_id)
                 
@@ -45,19 +45,19 @@ class BuddyChatService:
                     db, user_uuid, bot.id, "Buddy Chat"
                 )
                 
-                # Save user message
+                # Save User Message
                 user_msg = ConversationService.save_message(
                     db, conversation.id, MessageRole.USER, user_message
                 )
                 
-                # Build conversation context from database
+                # Build Conversation Context From Database
                 context_messages = self._build_conversation_context_from_db(db, conversation.id, user_message)
                 
-                # Get AI response
+                # Get AI Response
                 response = openrouter_client.chat_with_context(context_messages)
                 response_time_ms = int((time.time() - start_time) * 1000)
                 
-                # Save AI response
+                # Save AI Response
                 ai_msg = ConversationService.save_message(
                     db, 
                     conversation.id, 
@@ -84,7 +84,7 @@ class BuddyChatService:
                             )
                         )
                 except Exception as e:
-                    # Log error but don't fail the chat operation
+                    # Log Error But Don't Fail The Chat Operation
                     import logging
                     logger = logging.getLogger(__name__)
                     logger.error(f"Failed to send bot message notification: {e}")
@@ -99,7 +99,7 @@ class BuddyChatService:
                 }
                 
             except Exception as e:
-                # Still try to save error message if possible
+                # Still Try To Save Error Message If Possible
                 try:
                     ConversationService.save_message(
                         db, conversation.id, MessageRole.ASSISTANT, 
@@ -117,7 +117,7 @@ class BuddyChatService:
                 }
     
     def _build_conversation_context_from_db(self, db: Session, conversation_id: uuid.UUID, current_message: str) -> List[Dict[str, str]]:
-        """Build context messages for the conversation from database"""
+        """Build Context Messages For The Conversation From Database"""
         
         # System message to set the bot's personality
         messages = [{
@@ -129,35 +129,35 @@ class BuddyChatService:
             Use emojis occasionally but don't overdo it."""
         }]
         
-        # Get recent conversation history from database (excluding the current message we just saved)
+        # Get Recent Conversation History From Database (Excluding The Current Message We Just Saved)
         recent_messages = ConversationService.get_conversation_history(
             db, conversation_id, self.max_history * 2  # Get more since we'll filter
         )
         
-        # Add messages to context (skip the last user message since it's the current one)
-        for message in recent_messages[:-1]:  # Skip the most recent (current user message)
+        # Add Messages To Context (Skip The Last User Message Since It's The Current One)
+        for message in recent_messages[:-1]:
             messages.append({
                 "role": message.role,
                 "content": message.content
             })
         
-        # Add current message
+        # Add Current Message
         messages.append({"role": "user", "content": current_message})
         
         return messages
     
     def clear_conversation(self):
-        """Clear the conversation history by archiving current conversations"""
+        """Clear The Conversation History By Archiving Current Conversations"""
         with Session(engine) as db:
             try:
                 user_uuid = uuid.UUID(self.user_id)
                 
-                # Get user's bot
+                # Get User's Bot
                 from bot.shared.bot_manager import bot_manager
                 bot = bot_manager.get_user_database_bot(self.user_id)
                 
                 if bot:
-                    # Get active conversations and archive them
+                    # Get Active Conversations And Archive Them
                     conversations = ConversationService.get_user_conversations(db, user_uuid, limit=50)
                     
                     archived_count = 0
@@ -177,12 +177,12 @@ class BuddyChatService:
                 return {"message": "Error clearing conversation", "error": str(e)}
     
     def get_conversation_summary(self) -> Dict[str, Any]:
-        """Get a summary of the current conversation"""
+        """Get A Summary Of The Current Conversation"""
         with Session(engine) as db:
             try:
                 user_uuid = uuid.UUID(self.user_id)
                 
-                # Get user's bot
+                # Get User's Bot
                 from bot.shared.bot_manager import bot_manager
                 bot = bot_manager.get_user_database_bot(self.user_id)
                 
@@ -193,25 +193,25 @@ class BuddyChatService:
                         "conversation_active": False
                     }
                 
-                # Get active conversation
+                # Get Active Conversation
                 conversation = ConversationService.get_or_create_conversation(
                     db, user_uuid, bot.id, "Buddy Chat"
                 )
                 
-                # Get recent messages for topics
+                # Get Recent Messages For Topics
                 recent_messages = ConversationService.get_conversation_history(
                     db, conversation.id, limit=6  # Get last 3 exchanges (6 messages)
                 )
                 
-                # Extract user topics from recent messages
+                # Extract User Topics From Recent Messages
                 recent_topics = [
                     msg.content[:50] + "..." if len(msg.content) > 50 else msg.content
                     for msg in recent_messages
                     if msg.role == MessageRole.USER
-                ][-3:]  # Last 3 user messages
+                ][-3:]  # Last 3 User Messages
                 
                 return {
-                    "total_exchanges": conversation.message_count // 2,  # Divide by 2 since each exchange has user + assistant message
+                    "total_exchanges": conversation.message_count // 2,  
                     "recent_topics": recent_topics,
                     "conversation_active": conversation.message_count > 0
                 }

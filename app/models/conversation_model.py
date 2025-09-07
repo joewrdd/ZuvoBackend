@@ -16,32 +16,25 @@ class ConversationStatus(str, Enum):
     DELETED = "deleted"
 
 class Conversation(SQLModel, table=True):
-    # Core fields
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
     user_id: uuid.UUID = Field(foreign_key="user.id", index=True)
     bot_id: uuid.UUID = Field(foreign_key="bot.id", index=True)
     
-    # Conversation metadata
-    title: str = Field(default="New Conversation", max_length=200)  # Auto-generated or user-set
+    title: str = Field(default="New Conversation", max_length=200)  
     status: ConversationStatus = Field(default=ConversationStatus.ACTIVE)
     
-    # Conversation summary and context
-    summary: Optional[str] = Field(default=None)  # AI-generated summary of the conversation
-    context_data: Optional[Dict[str, Any]] = Field(default=None, sa_column=Column(JSON))  # Additional context for the bot
+    summary: Optional[str] = Field(default=None)  
+    context_data: Optional[Dict[str, Any]] = Field(default=None, sa_column=Column(JSON))  
     
-    # Statistics
     message_count: int = Field(default=0)
     last_message_at: Optional[datetime] = Field(default=None)
     
-    # Retention policy
-    expires_at: Optional[datetime] = Field(default=None)  # Auto-cleanup after 90 days 
+    expires_at: Optional[datetime] = Field(default=None)  
     
-    # Timestamps
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)
-    deleted_at: Optional[datetime] = Field(default=None)  # Soft delete
+    deleted_at: Optional[datetime] = Field(default=None)  
     
-    # Relationships
     user: "User" = Relationship(back_populates="conversations")
     bot: "Bot" = Relationship(back_populates="conversations")
     messages: List["ConversationMessage"] = Relationship(back_populates="conversation", sa_relationship_kwargs={"order_by": "ConversationMessage.created_at"}) 

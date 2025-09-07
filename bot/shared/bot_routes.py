@@ -11,7 +11,6 @@ from app.models.conversation_model import Conversation
 from app.models.conversation_message_model import ConversationMessage
 from app.schemas.bot_schema import Bot as BotResponse, BotUpdate
 
-# Create router for bot endpoints
 bot_router = APIRouter(prefix="/bot", tags=["bot"])
 
 
@@ -20,7 +19,7 @@ class ChatRequest(BaseModel):
 
 
 class BotTypeRequest(BaseModel):
-    bot_type: str  # "recommendation" or "buddy"
+    bot_type: str  
     message: str
 
 
@@ -47,16 +46,16 @@ async def chat_with_bot(
     current_user: User = Depends(get_current_user)
 ):
     """
-    Main chat endpoint for the recommendation bot
+    Main Chat Endpoint For The Recommendation Bot
     
-    The bot will analyze the user's message and provide personalized recommendations
-    based on content from other users in the database.
+    The Bot Will Analyze The User's Message And Provide Personalized Recommendations
+    Based On Content From Other Users In The Database.
     """
     try:
         if not request.message.strip():
             raise HTTPException(status_code=400, detail="Message cannot be empty")
         
-        # Get recommendations from the user's bot instance
+        # Get Recommendations From The User's Bot Instance
         user_id = str(current_user.id)
         recommendation_bot = bot_manager.get_user_recommendation_bot(user_id)
         result = await recommendation_bot.get_recommendations(
@@ -74,13 +73,13 @@ async def chat_with_bot(
 
 @bot_router.get("/health")
 async def bot_health_check():
-    """Health check endpoint for the bot"""
+    """Health Check Endpoint For The Bot"""
     try:
-        # Test AI connection
+        # Test AI Connection
         from bot.shared.openrouter_service import openrouter_client
         test_response = openrouter_client.simple_chat("Test")
         
-        # Test database connection
+        # Test Database Connection
         from bot.helper.bot_service import bot_db_service
         recent_posts = bot_db_service.get_recent_posts_with_media(limit=1)
         
@@ -107,10 +106,10 @@ async def enhanced_chat_with_bot(
     current_user: User = Depends(get_current_user)
 ):
     """
-    Enhanced chat endpoint with vector similarity search
+    Enhanced Chat Endpoint With Vector Similarity Search
     
-    This endpoint uses semantic search with embeddings to find more relevant
-    content recommendations based on user queries.
+    This Endpoint Uses Semantic Search With Embeddings To Find More Relevant
+    Content Recommendations Based On User Queries.
     """
     try:
         if not request.message.strip():
@@ -119,24 +118,24 @@ async def enhanced_chat_with_bot(
         user_id = str(current_user.id)
         
         if request.use_vector_search:
-            # Use enhanced search service
+            # Use Enhanced Search Service
             from app.services.enhanced_search_service import create_enhanced_search_service
             from bot.helper.ai_analyzer_service import ai_analyzer
             
-            # Analyze user intent first
+            # Analyze User Intent First
             user_intent = ai_analyzer.analyze_user_intent(request.message)
             
-            # Create enhanced search service
+            # Create Enhanced Search Service
             search_service = create_enhanced_search_service(user_id)
             
-            # Perform vector-enhanced search
+            # Perform Vector-Enhanced Search
             result = await search_service.search_with_vector_similarity(
                 request.message, user_intent
             )
             
             return ChatResponse(**result)
         else:
-            # Fallback to traditional search
+            # Fallback To Traditional Search
             recommendation_bot = bot_manager.get_user_recommendation_bot(user_id)
             result = await recommendation_bot.get_recommendations(
                 request.message, user_id
@@ -151,7 +150,7 @@ async def enhanced_chat_with_bot(
 
 @bot_router.get("/embeddings/stats")
 async def get_embedding_statistics(current_user: User = Depends(get_current_user)):
-    """Get statistics about embedding processing"""
+    """Get Statistics About Embedding Processing"""
     try:
         from app.services.embedding_processor import embedding_processor
         
@@ -170,11 +169,11 @@ async def trigger_embedding_processing(
     limit: Optional[int] = None,
     current_user: User = Depends(get_current_user)
 ):
-    """Trigger background embedding processing"""
+    """Trigger Background Embedding Processing"""
     try:
         from app.services.embedding_processor import embedding_processor
         
-        # Run processing in background
+        # Run Processing In Background
         import asyncio
         task = asyncio.create_task(embedding_processor.process_post_embeddings(limit))
         
@@ -194,10 +193,10 @@ async def buddy_chat_endpoint(
     current_user: User = Depends(get_current_user)
 ):
     """
-    Chat with the AI buddy bot for normal conversations
+    Chat With The AI Buddy Bot For Normal Conversations
     
-    This bot is designed for general conversation, advice, questions,
-    and friendly chat.
+    This Bot Is Designed For General Conversation, Advice, Questions,
+    And Friendly Chat.
     """
     try:
         if not request.message.strip():
@@ -222,16 +221,16 @@ async def unified_chat_endpoint(
     current_user: User = Depends(get_current_user)
 ):
     """
-    Unified chat endpoint that routes to either recommendation or buddy bot
+    Unified Chat Endpoint That Routes To Either Recommendation Or Buddy Bot
     
-    Use bot_type="recommendation" for content recommendations
+    Use bot_type="recommendation" for content recommendations 
     Use bot_type="buddy" for general conversation
     """
     try:
         if not request.message.strip():
             raise HTTPException(status_code=400, detail="Message cannot be empty")
         
-        # Use the bot manager to handle the conversation
+        # Use The Bot Manager To Handle The Conversation
         user_id = str(current_user.id)
         result = bot_manager.chat_with_bot(
             user_id,
@@ -247,7 +246,7 @@ async def unified_chat_endpoint(
 
 @bot_router.post("/buddy/clear")
 async def clear_buddy_conversation(current_user: User = Depends(get_current_user)):
-    """Clear the buddy bot conversation history"""
+    """Clear The Buddy Bot Conversation History"""
     try:
         user_id = str(current_user.id)
         result = bot_manager.clear_user_conversation(user_id, "buddy")
@@ -258,7 +257,7 @@ async def clear_buddy_conversation(current_user: User = Depends(get_current_user
 
 @bot_router.get("/buddy/summary")
 async def get_buddy_conversation_summary(current_user: User = Depends(get_current_user)):
-    """Get summary of current buddy bot conversation"""
+    """Get Summary Of Current Buddy Bot Conversation"""
     try:
         user_id = str(current_user.id)
         summary = bot_manager.get_user_conversation_summary(user_id, "buddy")
@@ -269,7 +268,7 @@ async def get_buddy_conversation_summary(current_user: User = Depends(get_curren
 
 @bot_router.get("/conversations")
 async def get_user_conversations(current_user: User = Depends(get_current_user)):
-    """Get user's conversation history"""
+    """Get User's Conversation History"""
     try:
         from app.services.conversation_service import ConversationService
         from app.db.session import engine
@@ -302,7 +301,7 @@ async def get_conversation_messages(
     conversation_id: str,
     current_user: User = Depends(get_current_user)
 ):
-    """Get messages from a specific conversation"""
+    """Get Messages From A Specific Conversation"""
     try:
         from app.services.conversation_service import ConversationService
         from app.db.session import engine
@@ -312,7 +311,7 @@ async def get_conversation_messages(
         with Session(engine) as db:
             conv_uuid = uuid.UUID(conversation_id)
             
-            # Verify conversation belongs to user
+            # Verify Conversation Belongs To User
             conversation = db.get(Conversation, conv_uuid)
             if not conversation or conversation.user_id != current_user.id:
                 raise HTTPException(status_code=404, detail="Conversation not found")
@@ -345,7 +344,7 @@ async def delete_conversation(
     conversation_id: str,
     current_user: User = Depends(get_current_user)
 ):
-    """Delete a conversation"""
+    """Delete A Conversation"""
     try:
         from app.services.conversation_service import ConversationService
         from app.db.session import engine
@@ -355,7 +354,7 @@ async def delete_conversation(
         with Session(engine) as db:
             conv_uuid = uuid.UUID(conversation_id)
             
-            # Verify conversation belongs to user
+            # Verify Conversation Belongs To User
             conversation = db.get(Conversation, conv_uuid)
             if not conversation or conversation.user_id != current_user.id:
                 raise HTTPException(status_code=404, detail="Conversation not found")
@@ -376,7 +375,7 @@ async def delete_conversation(
 
 @bot_router.get("/me", response_model=BotResponse)
 async def get_my_bot(current_user: User = Depends(get_current_user)):
-    """Get the current user's bot information"""
+    """Get The Current User's Bot Information"""
     try:
         user_id = str(current_user.id)
         bot = bot_manager.get_user_database_bot(user_id)
@@ -394,16 +393,16 @@ async def update_my_bot(
     bot_update: BotUpdate,
     current_user: User = Depends(get_current_user)
 ):
-    """Update the current user's bot settings"""
+    """Update The Current User's Bot Settings"""
     try:
         user_id = str(current_user.id)
         
-        # Get existing bot first
+        # Get Existing Bot First
         bot = bot_manager.get_user_database_bot(user_id)
         if not bot:
             raise HTTPException(status_code=404, detail="Bot not found")
         
-        # Update bot in database
+        # Update Bot In Database
         from app.db.session import engine
         from sqlmodel import Session
         

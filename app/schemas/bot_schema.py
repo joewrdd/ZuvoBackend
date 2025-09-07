@@ -5,7 +5,6 @@ from pydantic import BaseModel
 
 from app.models.bot_model import BotMode, BotStatus
 
-# Base Bot schema
 class BotBase(BaseModel):
     name: str
     current_mode: BotMode = BotMode.BUDDY
@@ -16,11 +15,9 @@ class BotBase(BaseModel):
     ai_model: str = "deepseek/deepseek-chat-v3-0324"
     max_context_length: int = 10
 
-# Create Bot request
 class BotCreate(BotBase):
     pass
 
-# Update Bot request
 class BotUpdate(BaseModel):
     name: Optional[str] = None
     status: Optional[BotStatus] = None
@@ -34,7 +31,6 @@ class BotUpdate(BaseModel):
     ai_model: Optional[str] = None
     max_context_length: Optional[int] = None
 
-# Bot response schema
 class Bot(BotBase):
     id: uuid.UUID
     user_id: uuid.UUID
@@ -50,7 +46,6 @@ class Bot(BotBase):
     class Config:
         from_attributes = True
 
-# Bot summary (for lists)
 class BotSummary(BaseModel):
     id: uuid.UUID
     name: str
@@ -64,10 +59,9 @@ class BotSummary(BaseModel):
     class Config:
         from_attributes = True
 
-# Bot with conversation count
 class BotWithStats(Bot):
     active_conversations: int
-    recent_activity: bool  # True if interacted with in last 24 hours
+    recent_activity: bool  
     
     class Config:
         from_attributes = True 

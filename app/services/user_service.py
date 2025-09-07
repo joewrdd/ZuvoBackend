@@ -14,13 +14,13 @@ class UserCRUD:
         self.model = User
 
     def create(self, db: Session, obj_in: UserCreate) -> User:
-        # Create a dict without confirm_password
+        # Create A Dict Without Confirm Password
         user_data = obj_in.model_dump(exclude={"confirm_password"})
 
-        # Replace password with password_hash
+        # Replace Password With Password Hash
         password_hash = get_password_hash(user_data.pop("password"))
 
-        # Create the user object
+        # Create The User Object
         db_obj = self.model(
             **user_data,
             password_hash=password_hash,
@@ -35,11 +35,11 @@ class UserCRUD:
         """Update user profile"""
         update_data = obj_in.model_dump(exclude_unset=True)
         
-        # Update the fields
+        # Update The Fields
         for field, value in update_data.items():
             setattr(db_obj, field, value)
         
-        # Update the updated_at timestamp
+        # Update The Updated At Timestamp
         db_obj.updated_at = datetime.utcnow()
         
         db.add(db_obj)
@@ -72,22 +72,19 @@ class UserCRUD:
         return user
 
     def get_by_username(self, db: Session, username: str) -> Optional[User]:
-        """Get user by username"""
+        """Get User By Username"""
         statement = select(self.model).where(self.model.username == username)
         results = db.exec(statement)
         return results.first()
 
     def update_last_active(self, db: Session, user: User) -> User:
-        """Update user's last active timestamp"""
+        """Update User's Last Active Timestamp"""
         user.last_active_at = datetime.utcnow()
         db.add(user)
         db.commit()
         db.refresh(user)
         return user
 
-    # =====================
-    # USER DISCOVERY METHODS
-    # =====================
 
     def search_users(
         self, 
@@ -97,7 +94,7 @@ class UserCRUD:
         skip: int = 0, 
         limit: int = 20
     ) -> List[User]:
-        """Search for users by username, first name, or last name"""
+        """Search For Users By Username, First Name, Or Last Name"""
         search_term = f"%{query.lower()}%"
         
         search_filters = or_(
@@ -107,7 +104,7 @@ class UserCRUD:
             func.lower(func.concat(self.model.first_name, " ", self.model.last_name)).like(search_term)
         )
         
-        # Base query - exclude deleted accounts
+        # Base Query - Exclude Deleted Accounts
         statement = select(self.model).where(
             and_(
                 self.model.deleted_at.is_(None),
@@ -115,14 +112,14 @@ class UserCRUD:
             )
         )
         
-        # If there's a current user, exclude themselves from results
+        # If There's A Current User, Exclude Themselves From Results
         if current_user_id:
             statement = statement.where(self.model.id != current_user_id)
         
-        # Apply pagination and ordering
+        # Apply Pagination And Ordering
         statement = statement.order_by(
-            self.model.verified.desc(),  # Verified users first
-            self.model.username.asc()    # Then alphabetical
+            self.model.verified.desc(), 
+            self.model.username.asc()   
         ).offset(skip).limit(limit)
         
         users = db.exec(statement).all()
@@ -135,28 +132,28 @@ class UserCRUD:
         skip: int = 0, 
         limit: int = 10
     ) -> List[User]:
-        """Get recommended users for the current user"""
-        # Import here to avoid circular import
+        """Get Recommended Users For The Current User"""
+        # Import Here To Avoid Circular Import
         from app.services.follow_service import follow_crud
         
-        # Get users that current user is not following
+        # Get Users That Current User Is Not Following
         following_statement = select(follow_crud.model.following_id).where(
             follow_crud.model.follower_id == current_user_id
         )
         following_ids = db.exec(following_statement).all()
         following_ids.append(current_user_id)  # Exclude self
         
-        # Find users that current user doesn't follow
+        # Find Users That Current User Doesn't Follow
         statement = (
             select(self.model)
             .where(
                 and_(
                     self.model.deleted_at.is_(None),
                     self.model.id.not_in(following_ids),
-                    self.model.private_account == False  # Only recommend public accounts
+                    self.model.private_account == False 
                 )
             )
-            .order_by(self.model.verified.desc())  # Prioritize verified users
+            .order_by(self.model.verified.desc())  
             .offset(skip)
             .limit(limit)
         )
@@ -171,24 +168,24 @@ class UserCRUD:
         skip: int = 0, 
         limit: int = 10
     ) -> List[User]:
-        """Get popular users (verified users and those with high engagement)"""
+        """Get Popular Users (Verified Users And Those With High Engagement)"""
         statement = (
             select(self.model)
             .where(
                 and_(
                     self.model.deleted_at.is_(None),
-                    self.model.private_account == False  # Only show public accounts
+                    self.model.private_account == False  
                 )
             )
             .order_by(
-                self.model.verified.desc(),    # Verified first
-                self.model.created_at.desc()   # Then newest
+                self.model.verified.desc(),  
+                self.model.created_at.desc()   
             )
             .offset(skip)
             .limit(limit)
         )
         
-        # Exclude current user if logged in
+        # Exclude Current User If Logged In
         if current_user_id:
             statement = statement.where(self.model.id != current_user_id)
         
@@ -203,7 +200,7 @@ class UserCRUD:
         skip: int = 0, 
         limit: int = 20
     ) -> List[User]:
-        """Find users by location"""
+        """Find Users By Location"""
         location_search = f"%{location.lower()}%"
         
         statement = (
@@ -220,7 +217,7 @@ class UserCRUD:
             .limit(limit)
         )
         
-        # Exclude current user if logged in
+        # Exclude Current User If Logged In
         if current_user_id:
             statement = statement.where(self.model.id != current_user_id)
         
@@ -228,13 +225,13 @@ class UserCRUD:
         return users
 
     def get_user_stats(self, db: Session) -> Dict[str, Any]:
-        """Get overview statistics for users"""
+        """Get Overview Statistics For Users"""
         # Get total user count
         total_users = db.exec(
             select(func.count(self.model.id)).where(self.model.deleted_at.is_(None))
         ).one()
         
-        # Get new users in last 7 days
+        # Get New Users In Last 7 Days
         week_ago = datetime.utcnow() - timedelta(days=7)
         new_users_week = db.exec(
             select(func.count(self.model.id)).where(
@@ -245,7 +242,7 @@ class UserCRUD:
             )
         ).one()
         
-        # Get verified users count
+        # Get Verified Users Count
         verified_users = db.exec(
             select(func.count(self.model.id)).where(
                 and_(
@@ -267,23 +264,23 @@ class UserCRUD:
         user_id: uuid.UUID, 
         current_user_id: Optional[uuid.UUID] = None
     ) -> Optional[User]:
-        """Get user by ID with privacy checks"""
+        """Get User By ID With Privacy Checks"""
         user = db.get(self.model, user_id)
         if not user or user.deleted_at:
             return None
         
-        # Check if account is private and current user can view it
+        # Check If Account Is Private And Current User Can View It
         if user.private_account and current_user_id:
-            # Import here to avoid circular import
+            # Import Here To Avoid Circular Import
             from app.services.follow_service import follow_crud
             
-            # User can view their own private account
+            # User Can View Their Own Private Account
             if current_user_id != user.id:
-                # Check if current user follows this private user
+                # Check If Current User Follows This Private User
                 if not follow_crud.can_view_user(db, current_user_id, user.id):
                     return None
         elif user.private_account and not current_user_id:
-            # Anonymous users can't view private accounts
+            # Anonymous Users Can't View Private Accounts
             return None
         
         return user
@@ -294,25 +291,24 @@ class UserCRUD:
         users: List[User], 
         current_user_id: Optional[uuid.UUID] = None
     ) -> List[User]:
-        """Filter out private accounts that the current user can't view"""
+        """Filter Out Private Accounts That The Current User Can't View"""
         if not current_user_id:
-            # Anonymous users can only see public accounts
+            # Anonymous Users Can Only See Public Accounts
             return [user for user in users if not user.private_account]
         
-        # Import here to avoid circular import
+        # Import Here To Avoid Circular Import
         from app.services.follow_service import follow_crud
         
         visible_users = []
         for user in users:
-            # Public accounts are always visible
+            # Public Accounts Are Always Visible
             if not user.private_account:
                 visible_users.append(user)
-            # For private accounts, check if current user follows them
+            # For Private Accounts, Check If Current User Follows Them
             elif follow_crud.can_view_user(db, current_user_id, user.id):
                 visible_users.append(user)
         
         return visible_users
 
 
-# Create a single instance to be used throughout the application
 user_crud = UserCRUD()

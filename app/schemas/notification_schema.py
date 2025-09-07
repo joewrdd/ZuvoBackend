@@ -6,7 +6,6 @@ from sqlmodel import SQLModel, Field
 from app.models.notification_model import NotificationType
 
 
-# Base notification schema
 class NotificationBase(SQLModel):
     type: NotificationType
     title: str = Field(max_length=255)
@@ -16,13 +15,11 @@ class NotificationBase(SQLModel):
     extra_data: Optional[Dict[str, Any]] = None
 
 
-# For creating notifications 
 class NotificationCreate(NotificationBase):
     user_id: uuid.UUID
     related_user_id: Optional[uuid.UUID] = None
 
 
-# For reading notifications
 class NotificationRead(NotificationBase):
     id: uuid.UUID
     user_id: uuid.UUID
@@ -33,13 +30,11 @@ class NotificationRead(NotificationBase):
     updated_at: datetime
 
 
-# For WebSocket messages
 class WebSocketMessage(SQLModel):
     type: str  
     data: Dict[str, Any]
 
 
-# WebSocket notification message
 class WebSocketNotification(SQLModel):
     type: str = "notification"
     data: NotificationRead

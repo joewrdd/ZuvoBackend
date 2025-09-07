@@ -23,21 +23,18 @@ follow_router = APIRouter(
     tags=["follows"]
 )
 
-# =====================
-# FOLLOW/UNFOLLOW ENDPOINTS
-# =====================
-
+# --- Follow A User Or Send Follow Request ---
 @follow_router.post("/{user_id}/follow", response_model=FollowActionResponse)
 def follow_user(
     user_id: uuid.UUID,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ) -> Any:
-    """Follow a user or send follow request"""
+    """Follow A User Or Send Follow Request"""
     try:
         follow, action = follow_crud.follow_user(db, current_user.id, user_id)
         
-        # Get updated counts
+        # --- Get Updated Counts ---
         counts = follow_crud.get_follow_counts(db, user_id)
         
         message = {
@@ -56,17 +53,19 @@ def follow_user(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
 
 
+# --- Unfollow A User Or Cancel Follow Request ---
+
 @follow_router.delete("/{user_id}/unfollow", response_model=FollowActionResponse)
 def unfollow_user(
     user_id: uuid.UUID,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ) -> Any:
-    """Unfollow a user or cancel follow request"""
+    """Unfollow A User Or Cancel Follow Request"""
     try:
         follow_crud.unfollow_user(db, current_user.id, user_id)
         
-        # Get updated counts
+        # --- Get Updated Counts ---
         counts = follow_crud.get_follow_counts(db, user_id)
         
         return FollowActionResponse(
@@ -83,6 +82,8 @@ def unfollow_user(
 # FOLLOWERS/FOLLOWING LISTS
 # =====================
 
+# --- Get User's Followers ---
+
 @follow_router.get("/{user_id}/followers", response_model=FollowListResponse)
 def get_user_followers(
     user_id: uuid.UUID,
@@ -91,10 +92,10 @@ def get_user_followers(
     current_user: Optional[User] = Depends(get_current_user),
     db: Session = Depends(get_db)
 ) -> Any:
-    """Get followers list for a user"""
+    """Get Followers List For A User"""
     current_user_id = current_user.id if current_user else None
     
-    # Check if user can view this profile
+    # --- Check If User Can View This Profile ---
     if not follow_crud.can_view_user(db, current_user_id, user_id):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN, 
@@ -103,7 +104,7 @@ def get_user_followers(
     
     followers = follow_crud.get_followers(db, user_id, skip, limit)
     
-    # Convert to UserFollowInfo
+    # --- Convert To UserFollowInfo ---
     user_infos = []
     for follower in followers:
         user_info = UserFollowInfo(
@@ -117,7 +118,7 @@ def get_user_followers(
         )
         user_infos.append(user_info)
     
-    # Get total count
+    # --- Get Total Count ---
     counts = follow_crud.get_follow_counts(db, user_id)
     total = counts.followers_count
     
@@ -129,6 +130,8 @@ def get_user_followers(
     )
 
 
+# --- Get User's Following ---
+
 @follow_router.get("/{user_id}/following", response_model=FollowListResponse)
 def get_user_following(
     user_id: uuid.UUID,
@@ -137,10 +140,10 @@ def get_user_following(
     current_user: Optional[User] = Depends(get_current_user),
     db: Session = Depends(get_db)
 ) -> Any:
-    """Get following list for a user"""
+    """Get Following List For A User"""
     current_user_id = current_user.id if current_user else None
     
-    # Check if user can view this profile
+    # --- Check If User Can View This Profile ---
     if not follow_crud.can_view_user(db, current_user_id, user_id):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN, 
@@ -149,7 +152,7 @@ def get_user_following(
     
     following = follow_crud.get_following(db, user_id, skip, limit)
     
-    # Convert to UserFollowInfo
+    # --- Convert To UserFollowInfo ---
     user_infos = []
     for followed_user in following:
         user_info = UserFollowInfo(
@@ -163,7 +166,7 @@ def get_user_following(
         )
         user_infos.append(user_info)
     
-    # Get total count
+    # --- Get Total Count ---
     counts = follow_crud.get_follow_counts(db, user_id)
     total = counts.following_count
     
@@ -175,9 +178,7 @@ def get_user_following(
     )
 
 
-# =====================
-# FOLLOW REQUESTS
-# =====================
+# --- Get Follow Requests ---
 
 @follow_router.get("/follow-requests", response_model=FollowRequestListResponse)
 def get_follow_requests(
@@ -186,8 +187,8 @@ def get_follow_requests(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ) -> Any:
-    """Get pending follow requests for the current user"""
-    # Only private accounts receive follow requests
+    """Get Pending Follow Requests For The Current User"""
+    # --- Only Private Accounts Receive Follow Requests ---
     if not current_user.private_account:
         return FollowRequestListResponse(
             requests=[],
@@ -198,7 +199,7 @@ def get_follow_requests(
     
     follow_requests = follow_crud.get_follow_requests(db, current_user.id, skip, limit)
     
-    # Convert to FollowRequestRead
+    # --- Convert To FollowRequestRead ---
     request_reads = []
     for follow_request in follow_requests:
         follower_info = UserFollowInfo(
@@ -219,7 +220,7 @@ def get_follow_requests(
         )
         request_reads.append(request_read)
     
-    # Get total count
+    # --- Get Total Count ---
     counts = follow_crud.get_follow_counts(db, current_user.id)
     total = counts.pending_requests_count or 0
     
@@ -231,17 +232,19 @@ def get_follow_requests(
     )
 
 
+# --- Accept A Follow Request ---
+
 @follow_router.post("/follow-requests/{request_id}/accept", response_model=FollowActionResponse)
 def accept_follow_request(
     request_id: uuid.UUID,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ) -> Any:
-    """Accept a follow request"""
+    """Accept A Follow Request"""
     try:
         follow = follow_crud.accept_follow_request(db, request_id, current_user.id)
         
-        # Get updated counts
+        # --- Get Updated Counts ---
         counts = follow_crud.get_follow_counts(db, current_user.id)
         
         return FollowActionResponse(
@@ -255,17 +258,19 @@ def accept_follow_request(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
 
 
+# --- Decline A Follow Request ---
+
 @follow_router.post("/follow-requests/{request_id}/decline", response_model=FollowActionResponse)
 def decline_follow_request(
     request_id: uuid.UUID,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ) -> Any:
-    """Decline a follow request"""
+    """Decline A Follow Request"""
     try:
         follow_crud.decline_follow_request(db, request_id, current_user.id)
         
-        # Get updated counts
+        # --- Get Updated Counts ---
         counts = follow_crud.get_follow_counts(db, current_user.id)
         
         return FollowActionResponse(
@@ -278,9 +283,7 @@ def decline_follow_request(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
 
 
-# =====================
-# UTILITY ENDPOINTS
-# =====================
+# --- Get Follow Status Between Current User And Target User ---
 
 @follow_router.get("/{user_id}/follow-status", response_model=dict)
 def get_follow_status(
@@ -288,15 +291,15 @@ def get_follow_status(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ) -> Any:
-    """Get follow status between current user and target user"""
+    """Get Follow Status Between Current User And Target User"""
     
-    # Get follow status from current user to target user
+    # --- Get Follow Status From Current User To Target User ---
     following_status = follow_crud.get_follow_status(db, current_user.id, user_id)
     
-    # Get follow status from target user to current user
+    # --- Get Follow Status From Target User To Current User ---
     followed_by_status = follow_crud.get_follow_status(db, user_id, current_user.id)
     
-    # Get counts for target user
+    # --- Get Counts For Target User ---
     counts = follow_crud.get_follow_counts(db, user_id)
     
     return {

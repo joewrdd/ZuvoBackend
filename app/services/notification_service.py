@@ -12,8 +12,9 @@ class NotificationCRUD:
     def __init__(self):
         self.model = Notification
 
+    # --- Create Notification ---
     def create(self, db: Session, obj_in: NotificationCreate) -> Notification:
-        """Create a new notification"""
+        """Create A New Notification"""
         notification_data = obj_in.model_dump()
         db_obj = self.model(**notification_data)
         db.add(db_obj)
@@ -21,8 +22,9 @@ class NotificationCRUD:
         db.refresh(db_obj)
         return db_obj
 
+    # --- Get Notification By ID ---
     def get(self, db: Session, notification_id: uuid.UUID) -> Optional[Notification]:
-        """Get a notification by ID"""
+        """Get A Notification By ID"""
         return db.get(self.model, notification_id)
 
     def get_user_notifications(
@@ -33,7 +35,7 @@ class NotificationCRUD:
         limit: int = 20,
         unread_only: bool = False
     ) -> List[Notification]:
-        """Get notifications for a user with pagination"""
+        """Get Notifications For A User With Pagination"""
         query = select(self.model).where(self.model.user_id == user_id)
         
         if unread_only:
@@ -44,8 +46,9 @@ class NotificationCRUD:
         results = db.exec(query)
         return results.all()
 
+    # --- Get Unread Count ---
     def get_unread_count(self, db: Session, user_id: uuid.UUID) -> int:
-        """Get count of unread notifications for a user"""
+        """Get Count Of Unread Notifications For A User"""
         result = db.exec(
             select(func.count(self.model.id)).where(
                 and_(
@@ -57,7 +60,7 @@ class NotificationCRUD:
         return result.first() or 0
 
     def mark_as_read(self, db: Session, notification_id: uuid.UUID, user_id: uuid.UUID) -> Optional[Notification]:
-        """Mark a notification as read (only if it belongs to the user)"""
+        """Mark A Notification As Read (Only If It Belongs To The User)"""
         notification = db.exec(
             select(self.model).where(
                 and_(
@@ -79,8 +82,9 @@ class NotificationCRUD:
         db.refresh(notification)
         return notification
 
+    # --- Mark All As Read ---
     def mark_all_as_read(self, db: Session, user_id: uuid.UUID) -> int:
-        """Mark all unread notifications as read for a user. Returns count of updated notifications."""
+        """Mark All Unread Notifications As Read For A User. Returns Count Of Updated Notifications."""
         notifications = db.exec(
             select(self.model).where(
                 and_(
@@ -102,8 +106,9 @@ class NotificationCRUD:
         db.commit()
         return count
 
+    # --- Delete ---
     def delete(self, db: Session, notification_id: uuid.UUID, user_id: uuid.UUID) -> bool:
-        """Delete a notification (only if it belongs to the user)"""
+        """Delete A Notification (Only If It Belongs To The User)"""
         notification = db.exec(
             select(self.model).where(
                 and_(
@@ -120,6 +125,7 @@ class NotificationCRUD:
         db.commit()
         return True
 
+    # --- Get Notifications By Type ---
     def get_notifications_by_type(
         self, 
         db: Session, 
@@ -128,7 +134,7 @@ class NotificationCRUD:
         skip: int = 0,
         limit: int = 20
     ) -> List[Notification]:
-        """Get notifications of a specific type for a user"""
+        """Get Notifications Of A Specific Type For A User"""
         query = select(self.model).where(
             and_(
                 self.model.user_id == user_id,
@@ -139,8 +145,9 @@ class NotificationCRUD:
         results = db.exec(query)
         return results.all()
 
+    # --- Cleanup Old Notifications ---
     def cleanup_old_notifications(self, db: Session, days_old: int = 30) -> int:
-        """Delete notifications older than specified days. Returns count of deleted notifications."""
+        """Delete Notifications Older Than Specified Days. Returns Count Of Deleted Notifications."""
         cutoff_date = datetime.utcnow() - timedelta(days=days_old)
         
         old_notifications = db.exec(
@@ -155,6 +162,7 @@ class NotificationCRUD:
         db.commit()
         return count
 
+    # --- Exists Similar Notification ---
     def exists_similar_notification(
         self, 
         db: Session, 
@@ -164,7 +172,7 @@ class NotificationCRUD:
         related_entity_id: Optional[uuid.UUID] = None,
         hours_threshold: int = 1
     ) -> bool:
-        """Check if a similar notification was created recently to avoid spam"""
+        """Check If A Similar Notification Was Created Recently To Avoid Spam"""
         cutoff_time = datetime.utcnow() - timedelta(hours=hours_threshold)
         
         query = select(self.model).where(
@@ -185,5 +193,4 @@ class NotificationCRUD:
         return result is not None
 
 
-# Create a single instance to be used throughout the application
 notification_crud = NotificationCRUD() 

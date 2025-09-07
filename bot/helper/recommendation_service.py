@@ -4,14 +4,14 @@ from bot.helper.ai_analyzer_service import ai_analyzer
 
 
 class RecommendationService:
-    """Main recommendation service that orchestrates user intent analysis and content recommendations"""
+    """Main Recommendation Service That Orchestrates User Intent Analysis And Content Recommendations"""
     
     def __init__(self, user_id: str):
         self.user_id = user_id
     
     async def get_recommendations(self, user_message: str, current_user_id: Optional[str] = None) -> Dict[str, Any]:
         """
-        Main method to get personalized recommendations based on user message
+        Main Method To Get Personalized Recommendations Based On User Message
         
         Args:
             user_message: The user's message/query
@@ -21,23 +21,23 @@ class RecommendationService:
             Dictionary containing response and metadata
         """
         
-        # Use instance user_id if current_user_id is not provided
+        # Use Instance User_id If Current_user_id Is Not Provided
         effective_user_id = current_user_id or self.user_id
         
         try:
-            # Step 1: Analyze user intent
+            # Step 1: Analyze User Intent
             print("Analyzing user intent...")
             user_intent = ai_analyzer.analyze_user_intent(user_message)
             
-            # Step 2: Search for relevant posts based on intent
+            # Step 2: Search For Relevant Posts Based On Intent
             print("Searching for relevant posts...")
             relevant_posts = await self._search_posts_by_intent(user_intent)
             
-            # Step 3: AI-rank posts by relevance
+            # Step 3: AI-Rank Posts By Relevance
             print("Ranking posts by relevance...")
             ranked_posts = ai_analyzer.analyze_posts_relevance(user_intent, relevant_posts)
             
-            # Step 4: Generate personalized response
+            # Step 4: Generate Personalized Response
             print("Generating personalized response...")
             response = ai_analyzer.generate_recommendation_response(
                 user_message, user_intent, ranked_posts
@@ -46,13 +46,13 @@ class RecommendationService:
             return {
                 "response": response,
                 "intent": user_intent,
-                "recommended_posts": ranked_posts[:5],  # Top 5 recommendations
+                "recommended_posts": ranked_posts[:5],  
                 "total_posts_found": len(relevant_posts),
                 "search_successful": True
             }
             
         except Exception as e:
-            print(f"❌ Error in recommendation service: {type(e).__name__}: {e}")
+            print(f"========= Error In Recommendation Service: {type(e).__name__}: {e} ==========")
             import traceback
             print(f"Full traceback: {traceback.format_exc()}")
             return {
@@ -65,33 +65,33 @@ class RecommendationService:
             }
     
     async def _search_posts_by_intent(self, intent: Dict[str, Any]) -> List[Dict[str, Any]]:
-        """Search for posts based on analyzed user intent"""
+        """Search For Posts Based On Analyzed User Intent"""
         
         all_posts = []
         
-        # Extract search parameters
+        # Extract Search Parameters
         keywords = intent.get("keywords", [])
         locations = intent.get("locations", [])
         intent_category = intent.get("intent_category", "")
         
-        # Search by locations if mentioned
+        # Search By Locations If Mentioned
         if locations:
             print(f"🌍 Searching posts by locations: {locations}")
             location_posts = bot_db_service.search_posts_by_location(locations, limit=15)
             all_posts.extend(location_posts)
         
-        # Search by content keywords
+        # Search By Content Keywords
         if keywords:
             # Filter out very common words
             meaningful_keywords = [kw for kw in keywords if len(kw) > 3 and 
                                  kw not in ["want", "like", "feel", "going", "think", "really"]]
             
             if meaningful_keywords:
-                print(f"🔑 Searching posts by keywords: {meaningful_keywords}")
+                print(f"Searching posts by keywords: {meaningful_keywords}")
                 keyword_posts = bot_db_service.search_posts_by_content(meaningful_keywords, limit=15)
                 all_posts.extend(keyword_posts)
         
-        # Get popular posts for the category
+        # Get Popular Posts For The Category
         if intent_category and intent_category != "other":
             category_keywords = self._get_category_keywords(intent_category)
             if category_keywords:
@@ -99,7 +99,7 @@ class RecommendationService:
                 popular_posts = bot_db_service.get_popular_posts_by_keywords(category_keywords, limit=10)
                 all_posts.extend(popular_posts)
         
-        # Remove duplicates based on post_id
+        # Remove Duplicates Based On Post_id
         seen_ids = set()
         unique_posts = []
         for post in all_posts:
@@ -111,7 +111,7 @@ class RecommendationService:
         return unique_posts
     
     def _get_category_keywords(self, category: str) -> List[str]:
-        """Get relevant keywords for different intent categories"""
+        """Get Relevant Keywords For Different Intent Categories"""
         
         category_keywords = {
             "travel": ["travel", "trip", "vacation", "visit", "explore", "journey", "adventure", "tourism", "destination"],
@@ -128,16 +128,16 @@ class RecommendationService:
         return category_keywords.get(category, [])
     
     def _generate_error_response(self, user_message: str) -> str:
-        """Generate a friendly error response"""
+        """Generate A Friendly Error Response"""
         return ("Oops! I had a little trouble processing that request. 😅 "
                 "But I'm still here to help! Try asking me about travel destinations, "
                 "lifestyle inspiration, or anything else you're curious about! 🌟")
     
     def get_quick_suggestions(self) -> Dict[str, Any]:
-        """Get some quick suggestions for users who aren't sure what to ask"""
+        """Get Some Quick Suggestions For Users Who Aren't Sure What To Ask"""
         
         try:
-            # Get some recent popular posts with media
+            # Get Some Recent Popular Posts With Media
             recent_posts = bot_db_service.get_recent_posts_with_media(limit=10)
             
             suggestions = [
@@ -166,4 +166,3 @@ class RecommendationService:
             }
 
 
-# Note: No global instance - use BotManager to get per-user instances 

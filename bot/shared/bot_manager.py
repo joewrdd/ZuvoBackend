@@ -13,13 +13,13 @@ from sqlmodel import Session, select
 
 
 class BotManager:
-    """Manages per-user bot instances for privacy and personalization"""
+    """Manages Per-User Bot Instances For Privacy And Personalization"""
     
     def __init__(self):
-        self.user_bots: Dict[str, Dict[str, Any]] = {}  # user_id -> {buddy: BuddyBot, recommendation: RecommendationBot}
+        self.user_bots: Dict[str, Dict[str, Any]] = {} 
 
     def _get_db(self) -> Session:
-        """Get database session"""
+        """Get Database Session"""
         return Session(engine)
 
     def _get_or_create_database_bot(self, user_id: str) -> Bot:
@@ -27,7 +27,7 @@ class BotManager:
         with self._get_db() as db:
             user_uuid = uuid.UUID(user_id)
             
-            # Try to find existing bot
+            # Try To Find Existing Bot
             bot = db.exec(
                 select(Bot).where(
                     Bot.user_id == user_uuid,
@@ -38,7 +38,7 @@ class BotManager:
             if bot:
                 return bot
             
-            # Create new bot if none exists
+            # Create New Bot If None Exists
             user = db.get(User, user_uuid)
             if not user:
                 raise ValueError(f"User {user_id} not found")
@@ -56,7 +56,7 @@ class BotManager:
             return bot
 
     def _update_bot_interaction(self, user_id: str, bot_type: str):
-        """Update database bot interaction statistics"""
+        """Update Database Bot Interaction Statistics"""
         with self._get_db() as db:
             user_uuid = uuid.UUID(user_id)
             bot = db.exec(
@@ -69,7 +69,7 @@ class BotManager:
             if bot:
                 bot.last_interaction_at = datetime.utcnow()
                 bot.total_messages += 1
-                # Update current mode based on usage
+                # Update Current Mode Based On Usage
                 if bot_type == "buddy":
                     bot.current_mode = BotMode.BUDDY
                 elif bot_type == "recommendation":
@@ -79,15 +79,15 @@ class BotManager:
                 db.commit()
 
     def get_user_database_bot(self, user_id: str) -> Optional[Bot]:
-        """Get the database Bot record for a user"""
+        """Get The Database Bot Record For A User"""
         try:
             return self._get_or_create_database_bot(user_id)
         except Exception:
             return None
     
     def get_user_buddy_bot(self, user_id: str) -> BuddyChatService:
-        """Get or create a buddy bot instance for a specific user"""
-        # Ensure database bot exists
+        """Get Or Create A Buddy Bot Instance For A Specific User"""
+        # Ensure Database Bot Exists
         self._get_or_create_database_bot(user_id)
         
         if user_id not in self.user_bots:
@@ -99,8 +99,8 @@ class BotManager:
         return self.user_bots[user_id]['buddy']
     
     def get_user_recommendation_bot(self, user_id: str) -> RecommendationService:
-        """Get or create a recommendation bot instance for a specific user"""
-        # Ensure database bot exists
+        """Get Or Create A Recommendation Bot Instance For A Specific User"""
+        # Ensure Database Bot Exists
         self._get_or_create_database_bot(user_id)
         
         if user_id not in self.user_bots:
@@ -113,7 +113,7 @@ class BotManager:
     
     def chat_with_bot(self, user_id: str, bot_type: str, message: str) -> Dict[str, Any]:
         """
-        Unified chat interface that routes to the appropriate user bot
+        Unified Chat Interface That Routes To The Appropriate User Bot
         
         Args:
             user_id: The user's unique identifier
@@ -129,27 +129,27 @@ class BotManager:
                 result = buddy_bot.chat(message, user_id)
             elif bot_type == "recommendation":
                 recommendation_bot = self.get_user_recommendation_bot(user_id)
-                # Note: recommendation service needs to be updated to be async
+                # Note: Recommendation Service Needs To Be Updated To Be Async (TODO: Update Recommendation Service To Be Async)
                 import asyncio
                 result = asyncio.run(recommendation_bot.get_recommendations(message, user_id))
             else:
                 raise ValueError(f"Invalid bot_type: {bot_type}. Use 'buddy' or 'recommendation'")
             
-            # Update database bot interaction statistics
+            # Update Database Bot Interaction Statistics
             self._update_bot_interaction(user_id, bot_type)
             
             return result
         except Exception as e:
-            # Still try to log the interaction attempt
+            # Still Try To Log The Interaction Attempt
             try:
                 self._update_bot_interaction(user_id, bot_type)
             except:
-                pass  # Don't let db errors block the main error
+                pass  # Don't Let Db Errors Block The Main Error
             raise e
     
     def clear_user_conversation(self, user_id: str, bot_type: Optional[str] = None) -> Dict[str, Any]:
         """
-        Clear conversation history for a user's bot(s)
+        Clear Conversation History For A User's Bot(s)
         
         Args:
             user_id: The user's unique identifier
@@ -168,16 +168,16 @@ class BotManager:
         
         elif bot_type == "recommendation":
             if 'recommendation' in self.user_bots[user_id]:
-                # Recommendation bot doesn't have persistent history, but we can reset the instance
+                # Recommendation Bot Doesn't Have Persistent History, But We Can Reset The Instance (TODO: Update Recommendation Service To Have Persistent History)
                 self.user_bots[user_id]['recommendation'] = RecommendationService(user_id)
             return {"message": "Recommendation bot reset!", "cleared": True}
         
-        else:  # Clear all
+        else:  # Clear All
             self.user_bots[user_id] = {}
             return {"message": "All conversation history cleared!", "cleared": True}
     
     def get_user_conversation_summary(self, user_id: str, bot_type: str) -> Dict[str, Any]:
-        """Get conversation summary for a user's bot"""
+        """Get Conversation Summary For A User's Bot"""
         if user_id not in self.user_bots or bot_type not in self.user_bots[user_id]:
             return {
                 "total_exchanges": 0,
@@ -193,7 +193,7 @@ class BotManager:
             return summary
         
         elif bot_type == "recommendation":
-            # Recommendation bot doesn't maintain conversation history
+            # Recommendation Bot Doesn't Maintain Conversation History
             return {
                 "total_exchanges": 0,
                 "recent_topics": ["Content recommendations"],
@@ -205,7 +205,7 @@ class BotManager:
         return {"error": f"Invalid bot_type: {bot_type}"}
     
     def get_active_users_count(self) -> Dict[str, Any]:
-        """Get statistics about active bot users"""
+        """Get Statistics About Active Bot Users"""
         buddy_users = sum(1 for user_bots in self.user_bots.values() if 'buddy' in user_bots)
         recommendation_users = sum(1 for user_bots in self.user_bots.values() if 'recommendation' in user_bots)
         
@@ -218,12 +218,10 @@ class BotManager:
     def cleanup_inactive_bots(self, max_users: int = 1000):
         """Clean up bot instances if too many users (memory management)"""
         if len(self.user_bots) > max_users:
-            # Keep only the most recent users (simple FIFO cleanup)
-            # In production, you might want more sophisticated cleanup based on last_used timestamps
+            # Keep Only The Most Recent Users (Simple FIFO Cleanup)
             users_to_remove = len(self.user_bots) - max_users
             for _ in range(users_to_remove):
                 self.user_bots.pop(next(iter(self.user_bots)))
 
 
-# Global bot manager instance
 bot_manager = BotManager() 

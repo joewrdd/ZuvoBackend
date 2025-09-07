@@ -5,16 +5,16 @@ from bot.shared.openrouter_service import openrouter_client
 
 
 class AIAnalyzer:
-    """AI-powered content analyzer for understanding user intent and post content"""
+    """AI-Powered Content Analyzer For Understanding User Intent And Post Content"""
     
     def __init__(self):
         pass
     
     def analyze_user_intent(self, user_message: str) -> Dict[str, Any]:
-        """Analyze user message to extract intent, keywords, and location preferences"""
+        """Analyze User Message To Extract Intent, Keywords, And Location Preferences"""
         
         analysis_prompt = f"""
-        Analyze this user message and extract structured information:
+        Analyze This User Message And Extract Structured Information:
         User message: "{user_message}"
         
         Please provide a JSON response with the following structure:
@@ -36,7 +36,7 @@ class AIAnalyzer:
         
         try:
             response = openrouter_client.simple_chat(analysis_prompt)
-            # Clean the response to ensure it's valid JSON
+            # Clean The Response To Ensure It's Valid JSON
             response = response.strip()
             if response.startswith("```json"):
                 response = response.replace("```json", "").replace("```", "").strip()
@@ -44,18 +44,18 @@ class AIAnalyzer:
             analysis = json.loads(response)
             return analysis
         except Exception as e:
-            # Fallback analysis using simple regex
+            # Fallback Analysis Using Simple Regex
             return self._fallback_intent_analysis(user_message)
     
     def analyze_posts_relevance(self, user_intent: Dict[str, Any], posts: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-        """Analyze how relevant posts are to user intent and rank them"""
+        """Analyze How Relevant Posts Are To User Intent And Rank Them"""
         
         if not posts:
             return []
         
-        # Create a detailed prompt for post analysis
+        # Create A Detailed Prompt For Post Analysis
         posts_summary = []
-        for i, post in enumerate(posts[:10]):  # Limit to first 10 for analysis
+        for i, post in enumerate(posts[:10]):  # Limit To First 10 For Analysis
             posts_summary.append({
                 "index": i,
                 "username": post["username"],
@@ -94,14 +94,14 @@ class AIAnalyzer:
         
         try:
             response = openrouter_client.simple_chat(analysis_prompt)
-            # Clean the response
+            # Clean The Response
             response = response.strip()
             if response.startswith("```json"):
                 response = response.replace("```json", "").replace("```", "").strip()
             
             analysis = json.loads(response)
             
-            # Apply rankings to original posts
+            # Apply Rankings To Original Posts
             ranked_posts = []
             for rank_info in analysis.get("ranked_posts", []):
                 post_index = rank_info["index"]
@@ -112,24 +112,24 @@ class AIAnalyzer:
                     post["recommended"] = rank_info.get("recommended", False)
                     ranked_posts.append(post)
             
-            # Sort by relevance score
+            # Sort By Relevance Score
             ranked_posts.sort(key=lambda x: x.get("relevance_score", 0), reverse=True)
             return ranked_posts
             
         except Exception as e:
-            # Fallback: return posts with basic scoring
+            # Fallback: Return Posts With Basic Scoring
             return self._fallback_post_ranking(user_intent, posts)
     
     def generate_recommendation_response(self, user_message: str, user_intent: Dict[str, Any], ranked_posts: List[Dict[str, Any]]) -> str:
-        """Generate a personalized recommendation response"""
+        """Generate A Personalized Recommendation Response"""
         
         if not ranked_posts:
             return self._generate_no_results_response(user_intent)
         
-        # Take top 3-5 most relevant posts
+        # Take Top 3-5 Most Relevant Posts
         top_posts = ranked_posts[:5]
         
-        # Create context for response generation
+        # Create Context For Response Generation
         posts_context = []
         for post in top_posts:
             posts_context.append({
@@ -167,20 +167,20 @@ class AIAnalyzer:
             return self._generate_fallback_response(user_intent, top_posts)
     
     def _fallback_intent_analysis(self, message: str) -> Dict[str, Any]:
-        """Simple regex-based fallback for intent analysis"""
+        """Simple Regex-Based Fallback For Intent Analysis"""
         message_lower = message.lower()
         
-        # Basic keyword detection
+        # Basic Keyword Detection
         travel_keywords = ["travel", "trip", "visit", "go to", "tokyo", "japan", "paris", "vacation", "holiday"]
         lifestyle_keywords = ["build", "villa", "house", "greek", "style", "design", "architecture"]
         
         keywords = []
         locations = []
         
-        # Extract potential locations (capitalized words)
+        # Extract Potential Locations (Capitalized Words)
         potential_locations = re.findall(r'\b[A-Z][a-z]+\b', message)
         
-        # Determine intent
+        # Determine Intent
         intent_category = "other"
         if any(keyword in message_lower for keyword in travel_keywords):
             intent_category = "travel"
@@ -198,32 +198,32 @@ class AIAnalyzer:
         }
     
     def _fallback_post_ranking(self, intent: Dict[str, Any], posts: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-        """Simple fallback ranking based on like count and keyword matching"""
+        """Simple Fallback Ranking Based On Like Count And Keyword Matching"""
         for post in posts:
             score = 0.5  # Base score
             
-            # Boost for likes
+            # Boost For Likes
             if post.get("like_count", 0) > 10:
                 score += 0.2
             
-            # Boost for location match
+            # Boost For Location Match
             if post.get("location") and any(loc.lower() in post["location"].lower() 
                                           for loc in intent.get("locations", [])):
                 score += 0.3
             
             post["relevance_score"] = score
-            post["relevance_reason"] = "Matched based on content and engagement"
+            post["relevance_reason"] = "Matched Based On Content And Engagement"
             post["recommended"] = score > 0.6
         
         return sorted(posts, key=lambda x: x.get("relevance_score", 0), reverse=True)
     
     def _generate_no_results_response(self, intent: Dict[str, Any]) -> str:
-        """Generate response when no relevant posts are found"""
+        """Generate Response When No Relevant Posts Are Found"""
         category = intent.get("intent_category", "topic")
         return f"I'd love to help you with {category}! 🤔 I couldn't find users who have shared about this specific topic yet, but keep an eye out - our community is always growing and sharing new experiences! Feel free to ask me about something else or try a different topic! 🌟"
     
     def _generate_fallback_response(self, intent: Dict[str, Any], posts: List[Dict[str, Any]]) -> str:
-        """Generate fallback response if AI generation fails"""
+        """Generate Fallback Response If AI Generation Fails"""
         if not posts:
             return self._generate_no_results_response(intent)
         
@@ -233,5 +233,4 @@ class AIAnalyzer:
         return f"Great question about {category}! 🎉 I found some users who might inspire you: {', '.join(usernames)}. Check out their profiles to see their posts and experiences! They've shared some really interesting content that might be exactly what you're looking for! ✨"
 
 
-# Global instance
 ai_analyzer = AIAnalyzer() 

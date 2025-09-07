@@ -15,11 +15,17 @@ logger = logging.getLogger(__name__)
 
 
 class RealtimeNotificationService:
-    """Service for handling real-time notifications via WebSocket and database persistence"""
+    """Service For Handling Real-Time Notifications Via WebSocket And Database Persistence"""
     
     def __init__(self):
         self.notification_crud = notification_crud
         self.connection_manager = connection_manager
+        self.rate_limiter = None
+    
+    def setup_rate_limiter(self, rate_limiter):
+        """Set Up Rate Limiter For Notifications"""
+        self.rate_limiter = rate_limiter
+        logger.info("Rate limiter integrated with notification service")
     
     async def create_and_send_notification(
         self,
@@ -35,7 +41,7 @@ class RealtimeNotificationService:
         skip_if_offline: bool = False
     ) -> Optional[NotificationRead]:
         """
-        Create a notification in the database and send it via WebSocket if user is online
+        Create A Notification In The Database And Send It Via WebSocket If User Is Online
         
         Args:
             db: Database session
@@ -53,22 +59,32 @@ class RealtimeNotificationService:
             NotificationRead object if created, None otherwise
         """
         try:
-            # Check if user is online
+            # Check Rate Limiting If Enabled
+            if self.rate_limiter:
+                rate_limited, rate_info = await self.rate_limiter.check_notification_rate_limit(
+                    user_id, notification_type.value
+                )
+                
+                if rate_limited:
+                    logger.warning(f"Notification rate limited for user {user_id}: {rate_info}")
+                    return None
+            
+            # Check If User Is Online
             user_online = self.connection_manager.is_user_online(user_id)
             
-            # Skip notification if user is offline and skip_if_offline is True
+            # Skip Notification If User Is Offline And Skip_if_offline Is True
             if skip_if_offline and not user_online:
                 logger.debug(f"Skipping notification for offline user {user_id}")
                 return None
             
-            # Check for duplicate notifications to prevent spam
+            # Check For Duplicate Notifications To Prevent Spam
             if self._should_skip_duplicate_notification(
                 db, user_id, notification_type, related_user_id, related_entity_id
             ):
                 logger.debug(f"Skipping duplicate notification for user {user_id}")
                 return None
             
-            # Create notification in database
+            # Create Notification In Database
             notification_create = NotificationCreate(
                 user_id=user_id,
                 type=notification_type,
@@ -82,7 +98,7 @@ class RealtimeNotificationService:
             
             notification = self.notification_crud.create(db, notification_create)
             
-            # Convert to read schema for WebSocket
+            # Convert To Read Schema For WebSocket
             notification_read = NotificationRead(
                 id=notification.id,
                 user_id=notification.user_id,
@@ -99,11 +115,13 @@ class RealtimeNotificationService:
                 updated_at=notification.updated_at
             )
             
-            # Send via WebSocket if user is online
+            # Send Via WebSocket Across All Servers If User Is Online
             if user_online:
                 await self._send_notification_via_websocket(notification_read)
             else:
-                logger.debug(f"User {user_id} is offline, notification saved for later")
+                # Also Try Cross-Server Delivery In Case User Is On Different Server
+                await self._send_notification_cross_server(notification_read)
+                logger.debug(f"User {user_id} is offline locally, notification saved and sent cross-server")
             
             logger.info(f"Notification created and sent: {notification.id} for user {user_id}")
             return notification_read
@@ -118,7 +136,7 @@ class RealtimeNotificationService:
         follower: User,
         following: User
     ):
-        """Send notification when someone follows or requests to follow a user"""
+        """Send Notification When Someone Follows Or Requests To Follow A User"""
         if following.private_account:
             title = "New Follow Request"
             message = f"{follower.first_name} {follower.last_name} (@{follower.username}) wants to follow you"
@@ -149,7 +167,7 @@ class RealtimeNotificationService:
         follower: User,
         following: User
     ):
-        """Send notification when a follow request is accepted"""
+        """Send Notification When A Follow Request Is Accepted"""
         await self.create_and_send_notification(
             db=db,
             user_id=follower.id,
@@ -172,8 +190,7 @@ class RealtimeNotificationService:
         post_id: uuid.UUID,
         post_content_preview: str = ""
     ):
-        """Send notification when someone likes a post"""
-        # Don't notify if user likes their own post
+        """Send Notification When Someone Likes A Post"""
         if post_owner.id == liker.id:
             return
         
@@ -202,8 +219,7 @@ class RealtimeNotificationService:
         comment_id: uuid.UUID,
         comment_content: str
     ):
-        """Send notification when someone comments on a post"""
-        # Don't notify if user comments on their own post
+        """Send Notification When Someone Comments On A Post"""
         if post_owner.id == commenter.id:
             return
         
@@ -233,8 +249,7 @@ class RealtimeNotificationService:
         reply_id: uuid.UUID,
         reply_content: str
     ):
-        """Send notification when someone replies to a comment"""
-        # Don't notify if user replies to their own comment
+        """Send Notification When Someone Replies To A Comment"""
         if parent_comment_owner.id == replier.id:
             return
         
@@ -263,8 +278,7 @@ class RealtimeNotificationService:
         comment_id: uuid.UUID,
         comment_content: str
     ):
-        """Send notification when someone likes a comment"""
-        # Don't notify if user likes their own comment
+        """Send Notification When Someone Likes A Comment"""
         if comment_owner.id == liker.id:
             return
         
@@ -292,7 +306,7 @@ class RealtimeNotificationService:
         message_preview: str,
         conversation_id: uuid.UUID
     ):
-        """Send notification for new bot messages"""
+        """Send Notification For New Bot Messages"""
         await self.create_and_send_notification(
             db=db,
             user_id=user.id,
@@ -306,26 +320,48 @@ class RealtimeNotificationService:
                 "message_preview": message_preview[:200],
                 "conversation_id": str(conversation_id)
             },
-            skip_if_offline=True  # Don't persist bot notifications for offline users
+            skip_if_offline=True  
         )
     
     async def _send_notification_via_websocket(self, notification: NotificationRead):
-        """Send notification to user via WebSocket"""
+        """Send Notification To User Via WebSocket (Local Connections Only)"""
         try:
             websocket_message = WebSocketNotification(
                 type="notification",
                 data=notification
             ).model_dump(mode='json')
             
+            # Send To Local Connections
             await self.connection_manager.send_personal_message(
                 websocket_message, 
                 notification.user_id
             )
             
+            # Also Send Cross-Server For Complete Coverage
+            await self._send_notification_cross_server(notification)
+            
             logger.debug(f"Sent WebSocket notification {notification.id} to user {notification.user_id}")
             
         except Exception as e:
             logger.error(f"Failed to send WebSocket notification: {e}")
+    
+    async def _send_notification_cross_server(self, notification: NotificationRead):
+        """Send Notification Across All Servers Via Redis"""
+        try:
+            websocket_message = WebSocketNotification(
+                type="notification",
+                data=notification
+            ).model_dump(mode='json')
+            
+            await self.connection_manager.send_cross_server_notification(
+                notification.user_id, 
+                websocket_message
+            )
+            
+            logger.debug(f"Sent cross-server notification {notification.id} to user {notification.user_id}")
+            
+        except Exception as e:
+            logger.error(f"Failed to send cross-server notification: {e}")
     
     def _should_skip_duplicate_notification(
         self,
@@ -336,8 +372,7 @@ class RealtimeNotificationService:
         related_entity_id: Optional[uuid.UUID],
         hours_threshold: int = 1
     ) -> bool:
-        """Check if we should skip creating a duplicate notification"""
-        # For certain notification types, check for recent duplicates
+        """Check If We Should Skip Creating A Duplicate Notification"""
         spam_prone_types = {
             NotificationType.POST_LIKED,
             NotificationType.COMMENT_LIKED
@@ -365,7 +400,7 @@ class RealtimeNotificationService:
         message: str,
         extra_data: Optional[Dict[str, Any]] = None
     ):
-        """Broadcast a system notification to all connected users"""
+        """Broadcast A System Notification To All Connected Users Across All Servers"""
         system_message = {
             "type": "system_notification",
             "data": {
@@ -376,9 +411,9 @@ class RealtimeNotificationService:
             }
         }
         
-        await self.connection_manager.send_broadcast(system_message)
-        logger.info(f"Broadcast system notification: {title}")
+        # Send To All Servers Via Redis
+        await self.connection_manager.send_cross_server_broadcast(system_message)
+        logger.info(f"Broadcast system notification across all servers: {title}")
 
 
-# Global instance
 realtime_notification_service = RealtimeNotificationService() 

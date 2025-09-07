@@ -5,23 +5,19 @@ from pydantic import BaseModel
 
 from app.models.conversation_message_model import MessageRole, MessageStatus
 
-# Base message schema
 class ConversationMessageBase(BaseModel):
     content: str
     role: MessageRole = MessageRole.USER
 
-# Create message request
 class ConversationMessageCreate(ConversationMessageBase):
     conversation_id: uuid.UUID
     message_metadata: Optional[Dict[str, Any]] = None
 
-# Update message request (for edits)
 class ConversationMessageUpdate(BaseModel):
     content: Optional[str] = None
     status: Optional[MessageStatus] = None
     message_metadata: Optional[Dict[str, Any]] = None
 
-# Message response schema
 class ConversationMessageResponse(ConversationMessageBase):
     id: uuid.UUID
     conversation_id: uuid.UUID
@@ -38,21 +34,19 @@ class ConversationMessageResponse(ConversationMessageBase):
     class Config:
         from_attributes = True
 
-# Message summary (for quick display)
 class ConversationMessageSummary(BaseModel):
     id: uuid.UUID
     role: MessageRole
-    content_preview: str  # First 100 characters
+    content_preview: str  
     created_at: datetime
     edited: bool
 
     class Config:
         from_attributes = True
 
-# Chat request/response schemas
 class ChatMessage(BaseModel):
     message: str
-    conversation_id: Optional[uuid.UUID] = None  # If None, creates new conversation
+    conversation_id: Optional[uuid.UUID] = None  
     context: Optional[Dict[str, Any]] = None
 
 class ChatResponse(BaseModel):

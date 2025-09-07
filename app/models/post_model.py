@@ -32,20 +32,17 @@ class Post(SQLModel, table=True):
     visibility: PostVisibility = Field(default=PostVisibility.PUBLIC)
     location: Optional[str] = Field(default=None, max_length=255)
     
-    # AI Analysis Fields
-    content_embedding: Optional[List[float]] = Field(default=None, sa_column=Column(Vector(1024)))  # Cohere embedding as vector(1024) in DB
+    content_embedding: Optional[List[float]] = Field(default=None, sa_column=Column(Vector(1024)))  
     ai_categories: Optional[List[str]] = Field(default=None, sa_column=Column(JSON))
-    ai_sentiment_score: Optional[float] = Field(default=0.0)  # -1.0 to 1.0
-    ai_quality_score: Optional[float] = Field(default=0.0)   # 0.0 to 1.0
-    ai_authenticity_score: Optional[float] = Field(default=0.0)  # 0.0 to 1.0
+    ai_sentiment_score: Optional[float] = Field(default=0.0)  
+    ai_quality_score: Optional[float] = Field(default=0.0)  
+    ai_authenticity_score: Optional[float] = Field(default=0.0)  
     embedding_generated_at: Optional[datetime] = Field(default=None)
     
-    # Timestamps
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)
     deleted_at: Optional[datetime] = Field(default=None)
     
-    # Relationships
     user: Optional["User"] = Relationship(back_populates="posts")
     comments: List["Comment"] = Relationship(back_populates="post")
     likes: List["Like"] = Relationship(

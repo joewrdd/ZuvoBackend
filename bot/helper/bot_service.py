@@ -12,19 +12,19 @@ from app.models.follow_model import Follow
 
 
 class BotDatabaseService:
-    """Database service for the bot to interact with backend data"""
+    """Database Service For The Bot To Interact With Backend Data"""
     
     def __init__(self):
         pass
     
     def _get_db(self) -> Session:
-        """Get database session"""
+        """Get Database Session"""
         return Session(engine)
     
     def search_posts_by_location(self, location_keywords: List[str], limit: int = 20) -> List[Dict[str, Any]]:
-        """Search posts by location keywords"""
+        """Search Posts By Location Keywords"""
         with self._get_db() as db:
-            # Create case-insensitive search for location
+            # Create Case-Insensitive Search For Location
             location_conditions = []
             for keyword in location_keywords:
                 location_conditions.append(Post.location.ilike(f"%{keyword}%"))
@@ -60,9 +60,9 @@ class BotDatabaseService:
             return posts_data
     
     def search_posts_by_content(self, keywords: List[str], limit: int = 20) -> List[Dict[str, Any]]:
-        """Search posts by content keywords"""
+        """Search Posts By Content Keywords"""
         with self._get_db() as db:
-            # Create case-insensitive search for content
+            # Create Case-Insensitive Search For Content
             content_conditions = []
             for keyword in keywords:
                 content_conditions.append(Post.content.ilike(f"%{keyword}%"))
@@ -97,15 +97,15 @@ class BotDatabaseService:
             return posts_data
     
     def get_popular_posts_by_keywords(self, keywords: List[str], limit: int = 10) -> List[Dict[str, Any]]:
-        """Get popular posts (high likes) matching keywords"""
+        """Get Popular Posts (High Likes) Matching Keywords"""
         with self._get_db() as db:
-            # Search conditions
+            # Search Conditions
             search_conditions = []
             for keyword in keywords:
                 search_conditions.append(Post.content.ilike(f"%{keyword}%"))
                 search_conditions.append(Post.location.ilike(f"%{keyword}%"))
             
-            # Query with like count - use a simpler approach
+            # Query With Like Count - Use A Simpler Approach
             query = select(Post, User).join(User, Post.user_id == User.id).where(
                 and_(
                     Post.deleted_at.is_(None),
@@ -136,7 +136,7 @@ class BotDatabaseService:
             return posts_data
     
     def get_user_by_username(self, username: str) -> Optional[Dict[str, Any]]:
-        """Get user information by username"""
+        """Get User Information By Username"""
         with self._get_db() as db:
             user = db.exec(select(User).where(User.username == username)).first()
             if not user:
@@ -154,7 +154,7 @@ class BotDatabaseService:
             }
     
     def get_recent_posts_with_media(self, limit: int = 15) -> List[Dict[str, Any]]:
-        """Get recent posts that have media (images/videos)"""
+        """Get Recent Posts That Have Media (Images/Videos)"""
         with self._get_db() as db:
             query = select(Post, User).join(User, Post.user_id == User.id).where(
                 and_(
@@ -187,7 +187,7 @@ class BotDatabaseService:
             return posts_data
     
     def _get_post_like_count(self, db: Session, post_id: uuid.UUID) -> int:
-        """Get like count for a post"""
+        """Get Like Count For A Post"""
         result = db.exec(
             select(func.count(Like.id)).where(
                 and_(
@@ -199,5 +199,4 @@ class BotDatabaseService:
         return result or 0
 
 
-# Global instance
 bot_db_service = BotDatabaseService() 

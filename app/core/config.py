@@ -7,7 +7,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BASE_DIR = Path(__file__).resolve().parents[2]
 
-
+# --- Parse CORS ---
 def parse_cors(v: Any) -> list[str] | str:
     if isinstance(v, str) and not v.startswith("["):
         return [i.strip() for i in v.split(",")]
@@ -16,6 +16,7 @@ def parse_cors(v: Any) -> list[str] | str:
     raise ValueError(v)
 
 
+# --- Settings ---
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=f'{BASE_DIR}/.env', 
@@ -23,34 +24,34 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    # Core
+    # --- Core ---
     PROJECT_NAME: str
     DEBUG: bool = False
     FRONTEND_HOST: str = "http://localhost:3000"
 
-    # Database
+    # --- Database ---
     POSTGRES_HOST: str
     POSTGRES_DB: str
     POSTGRES_USER: str
     POSTGRES_PASSWORD: str
     POSTGRES_PORT: int
 
-    # JWT Authentication
+    # --- JWT Authentication ---
     SECRET_KEY: str
     ALGORITHM: str
     ACCESS_TOKEN_EXPIRE_MINUTES: int
     
-    # OpenRouter API Configuration (for AI Bot)
+    # --- OpenRouter API Configuration (for AI Bot) ---
     OPENROUTER_API_KEY: str
     OPENROUTER_DEFAULT_MODEL: str = "deepseek/deepseek-chat-v3-0324"
     OPENROUTER_SITE_URL: str = "https://zuvo.app"
     OPENROUTER_SITE_NAME: str = "Zuvo Bot"
     
-    # Cohere API Configuration (for embeddings)
+    # --- Cohere API Configuration (for embeddings) ---
     COHERE_API: str
     COHERE_MODEL: str = "embed-english-v3.0"
     
-    # Redis Configuration (for caching)
+    # --- Redis Configuration (for caching) ---
     REDIS_HOST: str = "localhost"
     REDIS_PORT: int = 6379
     REDIS_DB: int = 0
@@ -67,7 +68,7 @@ class Settings(BaseSettings):
             path=self.POSTGRES_DB,
         )
 
-    # CORS
+    # --- CORS ---
     BACKEND_CORS_ORIGINS: Annotated[
         list[AnyUrl] | str, BeforeValidator(parse_cors)
     ] = []
