@@ -9,8 +9,9 @@ if TYPE_CHECKING:
     from app.models.user_model import User
 
 class FollowStatus(str, Enum):
-    PENDING = "pending"
-    ACCEPTED = "accepted"
+    PENDING = "PENDING"
+    ACCEPTED = "ACCEPTED"
+    REJECTED = "REJECTED"
 
 class Follow(SQLModel, table=True):
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
