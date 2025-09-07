@@ -264,14 +264,11 @@ class EmbeddingProcessor:
     ) -> bool:
         """Update post with embedding and AI analysis"""
         try:
-            # Convert embedding to database format
-            embedding_str = cohere_service.embedding_to_db_format(embedding)
-            
             # Generate AI analysis
             ai_analysis = await self._generate_ai_analysis(post)
             
-            # Update post
-            post.content_embedding = embedding_str
+            # Update post (pgvector handles the List[float] directly)
+            post.content_embedding = embedding
             post.ai_categories = ai_analysis.get("categories", [])
             post.ai_sentiment_score = ai_analysis.get("sentiment_score", 0.0)
             post.ai_quality_score = ai_analysis.get("quality_score", 0.5)

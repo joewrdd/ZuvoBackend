@@ -5,6 +5,7 @@ from enum import Enum
 
 from sqlmodel import Field, SQLModel, Relationship, JSON, Column
 from sqlalchemy import Text
+from pgvector.sqlalchemy import Vector
 
 if TYPE_CHECKING:
     from app.models.user_model import User
@@ -32,7 +33,7 @@ class Post(SQLModel, table=True):
     location: Optional[str] = Field(default=None, max_length=255)
     
     # AI Analysis Fields
-    content_embedding: Optional[str] = Field(default=None)  # Cohere embedding as vector(1024) in DB
+    content_embedding: Optional[List[float]] = Field(default=None, sa_column=Column(Vector(1024)))  # Cohere embedding as vector(1024) in DB
     ai_categories: Optional[List[str]] = Field(default=None, sa_column=Column(JSON))
     ai_sentiment_score: Optional[float] = Field(default=0.0)  # -1.0 to 1.0
     ai_quality_score: Optional[float] = Field(default=0.0)   # 0.0 to 1.0

@@ -112,7 +112,6 @@ class EnhancedSearchService:
             List of candidate posts with similarity scores
         """
         try:
-            query_embedding_str = cohere_service.embedding_to_db_format(query_embedding)
             
             with Session(engine) as db:
                 # Vector similarity query using cosine distance
@@ -152,7 +151,7 @@ class EnhancedSearchService:
                 max_distance = 2 * (1 - self.vector_similarity_threshold)
                 
                 result = db.execute(query, {
-                    "query_vector": query_embedding_str,
+                    "query_vector": query_embedding,
                     "max_distance": max_distance,
                     "limit": self.max_vector_results
                 })

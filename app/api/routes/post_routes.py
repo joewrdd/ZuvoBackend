@@ -1,7 +1,7 @@
 import uuid
 from typing import Any, List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, status, Query
+from fastapi import APIRouter, Depends, HTTPException, status, Query, BackgroundTasks
 from sqlmodel import Session
 
 from app.core.security import get_current_user
@@ -16,6 +16,7 @@ from app.schemas.like_schema import LikeResponse
 from app.services.post_service import post_crud
 from app.services.comment_service import comment_crud
 from app.services.like_service import like_crud
+from app.services.embedding_processor import embedding_processor
 from app.core.config import settings
 
 post_router = APIRouter(
@@ -30,12 +31,16 @@ post_router = APIRouter(
 @post_router.post("/", response_model=PostRead)
 def create_post(
     post_in: PostCreate,
+    background_tasks: BackgroundTasks,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ) -> Any:
     """Create a new post"""
     try:
         post = post_crud.create(db, obj_in=post_in, user_id=current_user.id)
+        
+        # Trigger background embedding processing
+        background_tasks.add_task(embedding_processor.process_single_post, str(post.id))
         
         # Add engagement data
         post_data = PostRead.model_validate(post)
