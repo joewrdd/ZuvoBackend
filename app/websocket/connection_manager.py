@@ -443,7 +443,7 @@ class ConnectionManager:
             redis_broker.register_handler('connection_event', self._handle_redis_connection_event)
             redis_broker.register_handler('system_message', self._handle_redis_system_message)
             
-            logger.info("Redis pub/sub integration enabled")
+            logger.info("=============== Redis Pub/Sub Integration Enabled ===============")
             return True
             
         except Exception as e:
@@ -457,7 +457,7 @@ class ConnectionManager:
             self.rate_limiter = rate_limiter
             self.rate_limiting_enabled = True
             
-            logger.info("Rate limiting integration enabled")
+            logger.info("=============== Rate Limiting Integration Enabled ===============")
             return True
             
         except Exception as e:

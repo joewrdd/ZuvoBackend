@@ -52,7 +52,7 @@ class RedisNotificationBroker:
             await self.redis_client.ping()
             self.is_connected = True
             
-            logger.info(f"Redis notification broker connected (Server ID: {self.server_id})")
+            logger.info(f"=============== Redis Notification Broker Connected (Server ID: {self.server_id}) ===============")
             
             # Set Up Pub/Sub
             await self._setup_pubsub()
@@ -80,7 +80,7 @@ class RedisNotificationBroker:
             # Start Subscriber Task
             self.subscriber_task = asyncio.create_task(self._message_listener())
             
-            logger.info("Redis Pub/Sub Subscriber Started")
+            logger.info("=============== Redis Pub/Sub Subscriber Started ===============")
             
         except Exception as e:
             logger.error(f"Failed to set up Redis pub/sub: {e}")
@@ -109,11 +109,11 @@ class RedisNotificationBroker:
                     continue
                     
         except asyncio.CancelledError:
-            logger.info("Redis message listener cancelled")
+            logger.info("=============== Redis Message Listener Cancelled ===============")
         except Exception as e:
             logger.error(f"Redis message listener error: {e}")
         finally:
-            logger.info("Redis message listener stopped")
+            logger.info("=============== Redis Message Listener Stopped ===============")
     
     async def _handle_redis_message(self, message: dict):
         """Handle Incoming Redis Pub/Sub Messages"""
@@ -307,7 +307,7 @@ class RedisNotificationBroker:
             self.is_connected = False
             self.is_subscribed = False
             
-            logger.info(f"Redis notification broker disconnected (Server ID: {self.server_id})")
+            logger.info(f"=============== Redis Notification Broker Disconnected (Server ID: {self.server_id}) ===============") 
             
         except Exception as e:
             logger.error(f"Error disconnecting from Redis: {e}")

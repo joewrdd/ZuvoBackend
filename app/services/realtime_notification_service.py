@@ -25,7 +25,7 @@ class RealtimeNotificationService:
     def setup_rate_limiter(self, rate_limiter):
         """Set Up Rate Limiter For Notifications"""
         self.rate_limiter = rate_limiter
-        logger.info("Rate limiter integrated with notification service")
+        logger.info("=============== Rate Limiter Integrated With Notification Service ===============")
     
     async def create_and_send_notification(
         self,

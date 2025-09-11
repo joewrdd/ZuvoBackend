@@ -39,7 +39,7 @@ async def lifespan(fastapi_app: FastAPI):
     
     # --- Initialize Redis Pub/Sub For Multi-Server Support ---
     try:
-        logger.info("=============== Connecting Redis Pub/uSb ===============")
+        logger.info("=============== Connecting Redis Pub/Sub ===============")
         await redis_notification_broker.connect()
         
         # --- Set Up Redis Integration With Connection Manager ---

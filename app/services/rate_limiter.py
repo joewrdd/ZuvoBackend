@@ -58,7 +58,7 @@ class RedisRateLimiter:
             
             await self.redis_client.ping()
             self.connected = True
-            logger.info("Redis rate limiter connected")
+            logger.info("=============== Redis Rate Limiter Connected ===============")
             
         except Exception as e:
             logger.warning(f"Redis rate limiter not available: {e}")
