@@ -55,10 +55,8 @@ async def lifespan(fastapi_app: FastAPI):
         logger.info("=============== Initializing Rate Limiting ===============")
         await rate_limiter.initialize()
         
-        # Set up rate limiting with connection manager
         await connection_manager.setup_rate_limiting(rate_limiter)
         
-        # Set up rate limiting with notification service
         realtime_notification_service.setup_rate_limiter(rate_limiter)
         
         logger.info("=============== Rate Limiting Integration Ready ===============")
