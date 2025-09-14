@@ -87,10 +87,10 @@ async def handle_dodo_payments_webhook(
         success = payment_service.process_webhook_event(db, payload)
         
         if success:
-            print("✅ Webhook processed successfully!")
+            print("=============== Webhook Processed Successfully! ===============")
             return {"status": "success", "message": "Webhook processed successfully"}
         else:
-            print("❌ Webhook processing failed!")
+            print("=============== Webhook Processing Failed! ===============")
             raise HTTPException(status_code=400, detail="Failed To Process Webhook")
             
     except HTTPException:

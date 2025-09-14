@@ -27,7 +27,7 @@ class PaymentService:
         user: User,
         payment_request: PaymentRequest
     ) -> PaymentResponse:
-        # Get Avatar Details
+        # Get Avatar Details From Database
         avatar = avatar_crud.get(db, payment_request.avatar_id)
         if not avatar:
             raise ValueError("Avatar Not Found")
@@ -119,9 +119,9 @@ class PaymentService:
                 "name": f"{user.first_name} {user.last_name}"
             },
             "product_cart": [{
-                "product_id": settings.DODO_PAYMENTS_PRODUCT_ID,  # Pay What You Want product
+                "product_id": settings.DODO_PAYMENTS_PRODUCT_ID,  # Pay What You Want Product
                 "quantity": 1,
-                "amount": int(avatar.price * 100)  # Dynamic pricing via PWYW
+                "amount": int(avatar.price * 100) 
             }],
             "return_url": return_url,
             "metadata": {
@@ -188,7 +188,7 @@ class PaymentService:
 
     def process_webhook_event(self, db: Session, event_data: Dict[str, Any]) -> bool:
         try:
-            # create webhook record
+            # Create Webhook Record
             webhook_event = WebhookEvent(
                 event_id=event_data.get("id", str(uuid.uuid4())),
                 event_type=event_data.get("type", "unknown"),
@@ -199,11 +199,11 @@ class PaymentService:
             db.commit()
             db.refresh(webhook_event)
 
-            # extract payment info
+            # Extract Payment Info
             data = event_data.get("data", {})
             status = data.get("status")
 
-            # get transaction id from metadata
+            # Get Transaction ID From Metadata
             metadata = data.get("metadata", {})
             transaction_id_str = metadata.get("transaction_id")
 
@@ -220,11 +220,11 @@ class PaymentService:
                 db.commit()
                 return False
 
-            # link webhook to transaction
+            # Link Webhook To Transaction
             webhook_event.payment_transaction_id = transaction.id
             webhook_event.dodo_payment_id = data.get("id")
 
-            # process event type
+            # Process Event Type
             if event_data.get("type") == "payment.succeeded" and status == "succeeded":
                 return self._handle_payment_success(db, transaction, webhook_event, data)
             elif event_data.get("type") == "payment.failed" and status == "failed":
@@ -258,13 +258,13 @@ class PaymentService:
         payment_data: Dict[str, Any]
     ) -> bool:
         try:
-            # Update transaction status
+            # Update Transaction Status
             transaction.status = PaymentStatus.SUCCEEDED
             transaction.completed_at = datetime.now(UTC)
             transaction.updated_at = datetime.now(UTC)
             transaction.payment_metadata = json.dumps(payment_data)
 
-            # Purchase the avatar for the user
+            # Purchase The Avatar For The User
             avatar_crud.purchase_avatar(db, transaction.user_id, transaction.avatar_id)
 
             # Mark webhook as processed
@@ -292,13 +292,13 @@ class PaymentService:
         payment_data: Dict[str, Any]
     ) -> bool:
         try:
-            # Update transaction status
+            # Update Transaction Status
             transaction.status = PaymentStatus.FAILED
             transaction.updated_at = datetime.now(UTC)
             transaction.failure_reason = payment_data.get("failure_reason", "Payment failed")
             transaction.payment_metadata = json.dumps(payment_data)
 
-            # Mark webhook as processed
+            # Mark Webhook As Processed
             webhook_event.processed = True
             webhook_event.processed_at = datetime.now(UTC)
 
