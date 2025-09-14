@@ -220,7 +220,7 @@ class AIAnalyzer:
     def _generate_no_results_response(self, intent: Dict[str, Any]) -> str:
         """Generate Response When No Relevant Posts Are Found"""
         category = intent.get("intent_category", "topic")
-        return f"I'd love to help you with {category}! 🤔 I couldn't find users who have shared about this specific topic yet, but keep an eye out - our community is always growing and sharing new experiences! Feel free to ask me about something else or try a different topic! 🌟"
+        return f"I'd love to help you with {category}! I couldn't find users who have shared about this specific topic yet, but keep an eye out - our community is always growing and sharing new experiences! Feel free to ask me about something else or try a different topic!"
     
     def _generate_fallback_response(self, intent: Dict[str, Any], posts: List[Dict[str, Any]]) -> str:
         """Generate Fallback Response If AI Generation Fails"""
@@ -230,7 +230,7 @@ class AIAnalyzer:
         usernames = [post["username"] for post in posts[:3]]
         category = intent.get("intent_category", "topic")
         
-        return f"Great question about {category}! 🎉 I found some users who might inspire you: {', '.join(usernames)}. Check out their profiles to see their posts and experiences! They've shared some really interesting content that might be exactly what you're looking for! ✨"
+        return f"Great question about {category}! I found some users who might inspire you: {', '.join(usernames)}. Check out their profiles to see their posts and experiences! They've shared some really interesting content that might be exactly what you're looking for!"
 
 
 ai_analyzer = AIAnalyzer() 

@@ -10,7 +10,13 @@ from app.core.security import create_access_token, get_current_user, validate_pa
 from app.db.session import get_db
 from app.models.user_model import User
 from app.schemas.user_schema import UserCreate, UserRead, UserUpdate, UserPublic, Token
-from app.services.user_service import user_crud 
+from app.schemas.email_verification_schema import (
+    SendVerificationCodeRequest, SendVerificationCodeResponse,
+    VerifyEmailCodeRequest, VerifyEmailCodeResponse,
+    CheckUsernameRequest, CheckUsernameResponse
+)
+from app.services.user_service import user_crud
+from app.services.email_verification_service import email_verification_service 
 
 auth_router = APIRouter(
     prefix="/auth",
@@ -18,11 +24,94 @@ auth_router = APIRouter(
 )
 
 
+@auth_router.post("/send-verification-code", response_model=SendVerificationCodeResponse)
+def send_verification_code(
+    request: SendVerificationCodeRequest, 
+    db: Session = Depends(get_db)
+) -> Any:
+    """
+    Send Email Verification Code To The Specified Email Address
+    """
+    # --- Check If Email Is Already Registered ---
+    existing_user = user_crud.get_by_email(db, email=request.email)
+    if existing_user:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, 
+            detail="Email already registered"
+        )
+    
+    # --- Send Verification Code ---
+    success = email_verification_service.send_verification_code(db, request.email)
+    
+    if not success:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to send verification code. Please try again"
+        )
+    
+    return SendVerificationCodeResponse(
+        message="Verification code sent successfully",
+        expires_in_minutes=10
+    )
+
+
+@auth_router.post("/verify-email-code", response_model=VerifyEmailCodeResponse)
+def verify_email_code(
+    request: VerifyEmailCodeRequest,
+    db: Session = Depends(get_db)
+) -> Any:
+    """
+    Verify Email Verification Code
+    """
+    # --- Verify The Code ---
+    success, message = email_verification_service.verify_code(
+        db, request.email, request.code
+    )
+    
+    if not success:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=message
+        )
+    
+    return VerifyEmailCodeResponse(
+        message=message,
+        verified=True
+    )
+
+
+@auth_router.post("/check-username", response_model=CheckUsernameResponse)
+def check_username(request: CheckUsernameRequest, db: Session = Depends(get_db)) -> Any:
+    """
+    Check If Username Is Available For Registration
+    """
+    # --- Check If Username Is Already Taken ---
+    existing_user = user_crud.get_by_username(db, username=request.username)
+    
+    if existing_user:
+        return CheckUsernameResponse(
+            available=False,
+            message="Username is already taken"
+        )
+    
+    return CheckUsernameResponse(
+        available=True,
+        message="Username is available"
+    )
+
+
 @auth_router.post("/signup", response_model=UserRead)
 def signup(user_in: UserCreate, db: Session = Depends(get_db)) -> Any:
     """
-    Create A New User 
+    Create A New User After Email Verification
     """
+    # --- Check If Email Is Verified ---
+    if not email_verification_service.is_email_verified(db, user_in.email):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, 
+            detail="Email not verified. Please verify your email first"
+        )
+    
     # --- Check If A User With This Email Already Exists ---
     existing_user = user_crud.get_by_email(db, email=user_in.email)
     if existing_user:

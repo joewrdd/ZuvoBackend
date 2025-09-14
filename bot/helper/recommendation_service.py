@@ -129,9 +129,9 @@ class RecommendationService:
     
     def _generate_error_response(self, user_message: str) -> str:
         """Generate A Friendly Error Response"""
-        return ("Oops! I had a little trouble processing that request. 😅 "
+        return ("Oops! I had a little trouble processing that request. "
                 "But I'm still here to help! Try asking me about travel destinations, "
-                "lifestyle inspiration, or anything else you're curious about! 🌟")
+                "lifestyle inspiration, or anything else you're curious about!")
     
     def get_quick_suggestions(self) -> Dict[str, Any]:
         """Get Some Quick Suggestions For Users Who Aren't Sure What To Ask"""
@@ -151,7 +151,7 @@ class RecommendationService:
             return {
                 "suggestions": suggestions,
                 "recent_highlights": recent_posts[:3],
-                "message": "Not sure what to ask? Try one of these suggestions or tell me about something you're interested in! 🚀"
+                "message": "Not sure what to ask? Try one of these suggestions or tell me about something you're interested in!"
             }
             
         except Exception as e:
@@ -162,7 +162,7 @@ class RecommendationService:
                     "Looking for some inspiration?"
                 ],
                 "recent_highlights": [],
-                "message": "Hi! I'm here to help you discover content from other users. What are you interested in? 😊"
+                "message": "Hi! I'm here to help you discover content from other users. What are you interested in?"
             }
 
 

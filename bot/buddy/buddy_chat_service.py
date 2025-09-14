@@ -167,7 +167,7 @@ class BuddyChatService:
                             archived_count += 1
                     
                     return {
-                        "message": f"Conversation cleared! Archived {archived_count} conversations. Ready for a fresh chat! 😊",
+                        "message": f"Conversation cleared! Archived {archived_count} conversations. Ready for a fresh chat!",
                         "archived_count": archived_count
                     }
                 
