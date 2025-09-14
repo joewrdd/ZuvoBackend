@@ -56,19 +56,16 @@ def get_my_avatars(
     user_avatars = avatar_crud.get_user_avatars(db, current_user.id)
     return user_avatars
 
-# --- Purchase An Avatar ---
-@avatar_router.post("/purchase/{avatar_id}", response_model=UserAvatarRead)
-def purchase_avatar(
+# --- Check If User Owns Avatar ---
+@avatar_router.get("/check-ownership/{avatar_id}")
+def check_avatar_ownership(
     avatar_id: uuid.UUID,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ) -> Any:
-    """Purchase An Avatar"""
-    try:
-        user_avatar = avatar_crud.purchase_avatar(db, current_user.id, avatar_id)
-        return user_avatar
-    except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
+    """Check if current user owns a specific avatar"""
+    owns_avatar = avatar_crud.user_owns_avatar(db, current_user.id, avatar_id)
+    return {"owns_avatar": owns_avatar, "avatar_id": avatar_id}
 
 # --- Set An Avatar As The User's Active Avatar ---
 @avatar_router.put("/activate/{avatar_id}")

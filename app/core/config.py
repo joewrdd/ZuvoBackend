@@ -55,6 +55,12 @@ class Settings(BaseSettings):
     REDIS_HOST: str = "localhost"
     REDIS_PORT: int = 6379
     REDIS_DB: int = 0
+    
+    # --- Dodo Payments Configuration ---
+    DODO_PAYMENTS_API: str
+    DODO_PAYMENTS_WEBHOOK: str
+    DODO_PAYMENTS_BASE_URL: str = "https://test.dodopayments.com"
+    DODO_PAYMENTS_PRODUCT_ID: str
 
     @computed_field  # type: ignore[prop-decorator]
     @property

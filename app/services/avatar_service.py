@@ -69,7 +69,7 @@ class AvatarCRUD:
         statement = select(UserAvatar).where(UserAvatar.user_id == user_id)
         return db.exec(statement).all()
 
-    # --- Purchase Avatar ---
+    # --- Purchase Avatar (Used by payment system after successful payment) ---
     def purchase_avatar(self, db: Session, user_id: uuid.UUID, avatar_id: uuid.UUID) -> UserAvatar:
         # --- Check If User Already Owns This Avatar ---
         existing = db.exec(
@@ -105,6 +105,16 @@ class AvatarCRUD:
         db.refresh(user_avatar)
         
         return user_avatar
+
+    # --- Check If User Owns Avatar ---
+    def user_owns_avatar(self, db: Session, user_id: uuid.UUID, avatar_id: uuid.UUID) -> bool:
+        existing = db.exec(
+            select(UserAvatar).where(
+                UserAvatar.user_id == user_id,
+                UserAvatar.avatar_id == avatar_id
+            )
+        ).first()
+        return existing is not None
 
     # --- Set Active Avatar ---
     def set_active_avatar(self, db: Session, user_id: uuid.UUID, avatar_id: uuid.UUID) -> bool:
