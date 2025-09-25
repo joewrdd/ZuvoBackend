@@ -36,7 +36,7 @@ class PostCRUD:
             return None
         
         # --- Check Visibility Permissions ---
-        if not self._can_view_post(post, current_user_id):
+        if not self.can_view_post(db, post, current_user_id):
             return None
             
         return post
@@ -219,8 +219,8 @@ class PostCRUD:
         return result.first() is not None
 
     # --- Can View Post ---
-    def _can_view_post(self, post: Post, user_id: Optional[uuid.UUID]) -> bool:
-        """Check If A User Can View A Specific Post"""
+    def can_view_post(self, db: Session, post: Post, user_id: Optional[uuid.UUID]) -> bool:
+        """Check If A User Can View A Specific Post With DB Session"""
         # --- Anonymous Users Can Only See Public Posts ---
         if user_id is None:
             return post.visibility == PostVisibility.PUBLIC
@@ -238,10 +238,16 @@ class PostCRUD:
             return True
         elif post.visibility == PostVisibility.FRIENDS_ONLY:
             # --- Friends-Only Posts Visible To Followers ---
-            from sqlmodel import Session
-            # TODO: This Requires DB Session, Should Be Called From Route Level
-            # For Now, Return True And Let The Main Filter Handle It
-            return True
+            follow_relationship = db.exec(
+                select(Follow).where(
+                    and_(
+                        Follow.follower_id == user_id,
+                        Follow.following_id == post.user_id,
+                        Follow.status == FollowStatus.ACCEPTED
+                    )
+                )
+            ).first()
+            return follow_relationship is not None
         
         return False
 

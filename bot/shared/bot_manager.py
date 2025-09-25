@@ -111,7 +111,7 @@ class BotManager:
         
         return self.user_bots[user_id]['recommendation']
     
-    def chat_with_bot(self, user_id: str, bot_type: str, message: str) -> Dict[str, Any]:
+    async def chat_with_bot(self, user_id: str, bot_type: str, message: str) -> Dict[str, Any]:
         """
         Unified Chat Interface That Routes To The Appropriate User Bot
         
@@ -129,9 +129,7 @@ class BotManager:
                 result = buddy_bot.chat(message, user_id)
             elif bot_type == "recommendation":
                 recommendation_bot = self.get_user_recommendation_bot(user_id)
-                # Note: Recommendation Service Needs To Be Updated To Be Async (TODO: Update Recommendation Service To Be Async)
-                import asyncio
-                result = asyncio.run(recommendation_bot.get_recommendations(message, user_id))
+                result = await recommendation_bot.get_recommendations(message, user_id)
             else:
                 raise ValueError(f"Invalid bot_type: {bot_type}. Use 'buddy' or 'recommendation'")
             
@@ -168,14 +166,22 @@ class BotManager:
         
         elif bot_type == "recommendation":
             if 'recommendation' in self.user_bots[user_id]:
-                # Recommendation Bot Doesn't Have Persistent History, But We Can Reset The Instance (TODO: Update Recommendation Service To Have Persistent History)
-                self.user_bots[user_id]['recommendation'] = RecommendationService(user_id)
-            return {"message": "Recommendation bot reset!", "cleared": True}
+                # Clear Persistent Conversation History
+                recommendation_bot = self.user_bots[user_id]['recommendation']
+                history_cleared = recommendation_bot.clear_conversation_history()
+                if history_cleared:
+                    return {"message": "Recommendation conversation history cleared!", "cleared": True}
+                else:
+                    # Fallback To Resetting The Instance If History Clear Fails
+                    self.user_bots[user_id]['recommendation'] = RecommendationService(user_id)
+                    return {"message": "Recommendation bot reset (fallback)!", "cleared": True}
+            return {"message": "No active recommendation conversation found", "cleared": False}
         
-        else:  # Clear All
+        else:  # Clear All Conversation History
             self.user_bots[user_id] = {}
             return {"message": "All conversation history cleared!", "cleared": True}
     
+    # --- Get Conversation Summary For A User's Bot ---
     def get_user_conversation_summary(self, user_id: str, bot_type: str) -> Dict[str, Any]:
         """Get Conversation Summary For A User's Bot"""
         if user_id not in self.user_bots or bot_type not in self.user_bots[user_id]:
@@ -193,17 +199,38 @@ class BotManager:
             return summary
         
         elif bot_type == "recommendation":
-            # Recommendation Bot Doesn't Maintain Conversation History
-            return {
-                "total_exchanges": 0,
-                "recent_topics": ["Content recommendations"],
-                "conversation_active": False,
-                "bot_type": "recommendation",
-                "note": "Recommendation bot provides stateless responses"
-            }
+            # Get Conversation History From Recommendation Bot
+            if 'recommendation' in self.user_bots[user_id]:
+                recommendation_bot = self.user_bots[user_id]['recommendation']
+                history = recommendation_bot.get_conversation_history(limit=20)
+                
+                # Extract Topics From Conversation History
+                recent_topics = []
+                for msg in history:
+                    if msg["role"] == "user" and msg.get("metadata", {}).get("intent", {}).get("intent_category"):
+                        category = msg["metadata"]["intent"]["intent_category"]
+                        if category not in recent_topics and category != "other":
+                            recent_topics.append(category)
+                
+                return {
+                    "total_exchanges": len([msg for msg in history if msg["role"] == "user"]),
+                    "recent_topics": recent_topics[:5] if recent_topics else ["Content recommendations"],
+                    "conversation_active": len(history) > 0,
+                    "bot_type": "recommendation",
+                    "conversation_id": str(recommendation_bot._conversation_id) if recommendation_bot._conversation_id else None
+                }
+            else:
+                return {
+                    "total_exchanges": 0,
+                    "recent_topics": ["Content recommendations"],
+                    "conversation_active": False,
+                    "bot_type": "recommendation",
+                    "conversation_id": None
+                }
         
         return {"error": f"Invalid bot_type: {bot_type}"}
     
+    # --- Get Statistics About Active Bot Users ---
     def get_active_users_count(self) -> Dict[str, Any]:
         """Get Statistics About Active Bot Users"""
         buddy_users = sum(1 for user_bots in self.user_bots.values() if 'buddy' in user_bots)
@@ -215,6 +242,7 @@ class BotManager:
             "recommendation_users": recommendation_users
         }
     
+    # --- Clean Up Bot Instances If Too Many Users (Memory Management) ---
     def cleanup_inactive_bots(self, max_users: int = 1000):
         """Clean up bot instances if too many users (memory management)"""
         if len(self.user_bots) > max_users:

@@ -232,7 +232,7 @@ async def unified_chat_endpoint(
         
         # Use The Bot Manager To Handle The Conversation
         user_id = str(current_user.id)
-        result = bot_manager.chat_with_bot(
+        result = await bot_manager.chat_with_bot(
             user_id,
             request.bot_type,
             request.message
@@ -242,6 +242,7 @@ async def unified_chat_endpoint(
         
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Chat error: {str(e)}")
+
 
 
 @bot_router.post("/buddy/clear")

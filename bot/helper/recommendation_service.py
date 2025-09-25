@@ -1,6 +1,12 @@
 from typing import Dict, Any, List, Optional
+import uuid
+from datetime import datetime
 from bot.helper.bot_service import bot_db_service
 from bot.helper.ai_analyzer_service import ai_analyzer
+from app.services.conversation_service import ConversationService
+from app.models.conversation_message_model import MessageRole
+from app.db.session import engine
+from sqlmodel import Session
 
 
 class RecommendationService:
@@ -8,7 +14,106 @@ class RecommendationService:
     
     def __init__(self, user_id: str):
         self.user_id = user_id
+        self._conversation_id = None
     
+    def _get_db(self) -> Session:
+        """Get database session"""
+        return Session(engine)
+    
+    def _get_or_create_conversation(self) -> uuid.UUID:
+        """Get or create conversation for this recommendation session"""
+        if self._conversation_id:
+            return self._conversation_id
+        
+        with self._get_db() as db:
+            # Get user's bot first
+            from app.models.bot_model import Bot
+            from sqlmodel import select
+            
+            user_uuid = uuid.UUID(self.user_id)
+            bot = db.exec(
+                select(Bot).where(
+                    Bot.user_id == user_uuid,
+                    Bot.deleted_at.is_(None)
+                )
+            ).first()
+            
+            if not bot:
+                raise ValueError(f"No bot found for user {self.user_id}")
+            
+            conversation = ConversationService.get_or_create_conversation(
+                db, user_uuid, bot.id, "Recommendation Chat"
+            )
+            self._conversation_id = conversation.id
+            return self._conversation_id
+    
+    def _save_conversation_messages(self, user_message: str, bot_response: str, response_metadata: Dict[str, Any] = None):
+        """Save conversation messages to persistent storage"""
+        try:
+            conversation_id = self._get_or_create_conversation()
+            
+            with self._get_db() as db:
+                # Save user message
+                ConversationService.save_message(
+                    db=db,
+                    conversation_id=conversation_id,
+                    role=MessageRole.USER,
+                    content=user_message
+                )
+                
+                # Save bot response
+                ConversationService.save_message(
+                    db=db,
+                    conversation_id=conversation_id,
+                    role=MessageRole.ASSISTANT,
+                    content=bot_response,
+                    ai_model_used="recommendation_service",
+                    message_metadata=response_metadata
+                )
+                
+        except Exception as e:
+            print(f"Error saving conversation messages: {e}")
+    
+    def get_conversation_history(self, limit: int = 10) -> List[Dict[str, Any]]:
+        """Get recent conversation history"""
+        try:
+            if not self._conversation_id:
+                return []
+            
+            with self._get_db() as db:
+                messages = ConversationService.get_conversation_history(
+                    db, self._conversation_id, limit
+                )
+                
+                return [
+                    {
+                        "role": msg.role,
+                        "content": msg.content,
+                        "timestamp": msg.created_at.isoformat(),
+                        "metadata": msg.message_metadata
+                    }
+                    for msg in messages
+                ]
+                
+        except Exception as e:
+            print(f"Error getting conversation history: {e}")
+            return []
+    
+    def clear_conversation_history(self) -> bool:
+        """Clear/archive current conversation"""
+        try:
+            if not self._conversation_id:
+                return True
+            
+            with self._get_db() as db:
+                ConversationService.archive_conversation(db, self._conversation_id)
+                self._conversation_id = None
+                return True
+                
+        except Exception as e:
+            print(f"Error clearing conversation history: {e}")
+            return False
+
     async def get_recommendations(self, user_message: str, current_user_id: Optional[str] = None) -> Dict[str, Any]:
         """
         Main Method To Get Personalized Recommendations Based On User Message
@@ -43,12 +148,22 @@ class RecommendationService:
                 user_message, user_intent, ranked_posts
             )
             
+            # Step 5: Save Conversation To Persistent History
+            response_metadata = {
+                "intent": user_intent,
+                "posts_found": len(relevant_posts),
+                "recommended_posts": ranked_posts[:5]
+            }
+            
+            self._save_conversation_messages(user_message, response, response_metadata)
+            
             return {
                 "response": response,
                 "intent": user_intent,
                 "recommended_posts": ranked_posts[:5],  
                 "total_posts_found": len(relevant_posts),
-                "search_successful": True
+                "search_successful": True,
+                "conversation_id": str(self._conversation_id) if self._conversation_id else None
             }
             
         except Exception as e:
@@ -64,6 +179,7 @@ class RecommendationService:
                 "error": str(e)
             }
     
+    # --- Search For Posts Based On Analyzed User Intent ---
     async def _search_posts_by_intent(self, intent: Dict[str, Any]) -> List[Dict[str, Any]]:
         """Search For Posts Based On Analyzed User Intent"""
         
@@ -110,6 +226,7 @@ class RecommendationService:
         print(f"-----Found {len(unique_posts)} unique posts-----")
         return unique_posts
     
+    # --- Get Relevant Keywords For Different Intent Categories ---
     def _get_category_keywords(self, category: str) -> List[str]:
         """Get Relevant Keywords For Different Intent Categories"""
         
@@ -127,12 +244,14 @@ class RecommendationService:
         
         return category_keywords.get(category, [])
     
+    # --- Generate A Friendly Error Response ---
     def _generate_error_response(self, user_message: str) -> str:
         """Generate A Friendly Error Response"""
         return ("Oops! I had a little trouble processing that request. "
                 "But I'm still here to help! Try asking me about travel destinations, "
                 "lifestyle inspiration, or anything else you're curious about!")
     
+    # --- Get Some Quick Suggestions For Users Who Aren't Sure What To Ask ---
     def get_quick_suggestions(self) -> Dict[str, Any]:
         """Get Some Quick Suggestions For Users Who Aren't Sure What To Ask"""
         

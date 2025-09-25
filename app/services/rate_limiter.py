@@ -11,7 +11,7 @@ from app.core.config import settings
 logger = logging.getLogger(__name__)
 
 
-class RateLimitConfig:
+class RateLimitConfig:  
     """Rate Limiting Configuration For Different Actions"""
     
     # Notification Rate Limits (Per User)

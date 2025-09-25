@@ -130,15 +130,45 @@ class RedisNotificationBroker:
             
             logger.debug(f"Received Redis message: {message_type} on {channel}")
             
+            # Handle System Messages Specifically For Stats Requests
+            if message_type == 'system_message':
+                await self._handle_system_message(payload)
+            
             # Route Message To Appropriate Handler
             if message_type in self.message_handlers:
                 await self.message_handlers[message_type](channel, payload)
             else:
-                logger.warning(f"No handler for Redis message type: {message_type}")
+                logger.debug(f"No handler for Redis message type: {message_type}")
                 
         except Exception as e:
             logger.error(f"Error handling Redis message: {e}")
     
+    async def _handle_system_message(self, payload: Dict[str, Any]):
+        """Handle System Messages Like Stats Requests"""
+        try:
+            action = payload.get('action')
+            if action == 'get_stats':
+                request_id = payload.get('request_id')
+                requesting_server = payload.get('requesting_server')
+                
+                if request_id and requesting_server:
+                    # Send Our Stats Back To The Requesting Server
+                    local_stats = self._get_local_server_stats()
+                    response_channel = f"{self.system_channel}:stats_response:{request_id}"
+                    
+                    response = {
+                        'server_id': self.server_id,
+                        'request_id': request_id,
+                        'stats': local_stats
+                    }
+                    
+                    await self.redis_client.publish(response_channel, json.dumps(response))
+                    logger.debug(f"Sent stats response to {requesting_server}")
+                    
+        except Exception as e:
+            logger.error(f"Error handling system message: {e}")
+    
+    # --- Register A Message Handler For A Specific Message Type ---
     def register_handler(self, message_type: str, handler: Callable):
         """Register A Message Handler For A Specific Message Type"""
         self.message_handlers[message_type] = handler
@@ -243,31 +273,127 @@ class RedisNotificationBroker:
     async def get_global_stats(self) -> Dict[str, Any]:
         """Get Global Statistics Across All Servers"""
         if not self.is_connected:
-            return {}
+            return self._get_local_stats_only()
             
         try:
+            # Generate Unique Request ID For This Stats Collection 
+            request_id = str(uuid.uuid4())
+            
             # Request Stats From All Servers
             stats_request = {
-                'request_id': str(uuid.uuid4()),
+                'request_id': request_id,
                 'requesting_server': self.server_id,
                 'action': 'get_stats'
             }
             
             await self.publish_system_message(stats_request)
             
-            # In A Real Implementation...Collect Responses
-            # For Now, Return Local Server Info Only (TODO: Implement Global Stats)
-            return {
-                'server_id': self.server_id,
-                'redis_connected': self.is_connected,
-                'pubsub_active': self.is_subscribed,
-                'timestamp': datetime.utcnow().isoformat()
-            }
+            # Collect Responses From All Servers (With Timeout) 
+            collected_stats = await self._collect_server_stats(request_id, timeout_seconds=3)
+            
+            # Add Our Local Stats To The Collection
+            local_stats = self._get_local_server_stats()
+            collected_stats[self.server_id] = local_stats
+            
+            # Aggregate The Stats
+            return self._aggregate_global_stats(collected_stats)
             
         except Exception as e:
             logger.error(f"Error getting global stats: {e}")
-            return {}
+            return self._get_local_stats_only()
     
+    async def _collect_server_stats(self, request_id: str, timeout_seconds: int = 3) -> Dict[str, Dict[str, Any]]:
+        """Collect Stats Responses From All Servers"""
+        collected_stats = {}
+        stats_channel = f"{self.system_channel}:stats_response:{request_id}"
+        
+        try:
+            # Create Temporary Subscription For Stats Responses
+            temp_pubsub = self.redis_client.pubsub()
+            await temp_pubsub.subscribe(stats_channel)
+            
+            start_time = datetime.utcnow()
+            
+            while (datetime.utcnow() - start_time).total_seconds() < timeout_seconds:
+                try:
+                    message = await asyncio.wait_for(
+                        temp_pubsub.get_message(ignore_subscribe_messages=True),
+                        timeout=0.5
+                    )
+                    
+                    if message and message['type'] == 'message':
+                        data = json.loads(message['data'])
+                        server_id = data.get('server_id')
+                        if server_id and server_id != self.server_id:
+                            collected_stats[server_id] = data.get('stats', {})
+                            
+                except asyncio.TimeoutError:
+                    continue
+                    
+            await temp_pubsub.unsubscribe(stats_channel)
+            await temp_pubsub.close()
+            
+        except Exception as e:
+            logger.error(f"Error collecting server stats: {e}")
+            
+        return collected_stats
+    
+    # --- Get Local Server Statistics ---
+    def _get_local_server_stats(self) -> Dict[str, Any]:
+        """Get Local Server Statistics"""
+        from app.websocket.connection_manager import connection_manager
+        
+        return {
+            'server_id': self.server_id,
+            'redis_connected': self.is_connected,
+            'pubsub_active': self.is_subscribed,
+            'active_connections': connection_manager.get_connection_count(),
+            'uptime': (datetime.utcnow() - datetime.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)).total_seconds(),
+            'timestamp': datetime.utcnow().isoformat()
+        }
+    
+    # --- Fallback To Local Stats Only When Redis Is Unavailable ---
+    def _get_local_stats_only(self) -> Dict[str, Any]:
+        """Fallback To Local Stats Only When Redis Is Unavailable"""
+        local_stats = self._get_local_server_stats()
+        return {
+            'global_stats_available': False,
+            'total_servers': 1,
+            'servers': {self.server_id: local_stats},
+            'aggregated': {
+                'total_active_connections': local_stats.get('active_connections', 0),
+                'total_servers_online': 1,
+                'redis_cluster_healthy': False
+            },
+            'collected_at': datetime.utcnow().isoformat()
+        }
+    
+    # --- Aggregate Statistics From All Servers ---
+    def _aggregate_global_stats(self, server_stats: Dict[str, Dict[str, Any]]) -> Dict[str, Any]:
+        """Aggregate Statistics From All Servers"""
+        total_connections = 0
+        servers_online = len(server_stats)
+        redis_healthy_count = 0
+        
+        for server_id, stats in server_stats.items():
+            total_connections += stats.get('active_connections', 0)
+            if stats.get('redis_connected', False):
+                redis_healthy_count += 1
+        
+        return {
+            'global_stats_available': True,
+            'total_servers': servers_online,
+            'servers': server_stats,
+            'aggregated': {
+                'total_active_connections': total_connections,
+                'total_servers_online': servers_online,
+                'redis_cluster_healthy': redis_healthy_count == servers_online,
+                'avg_connections_per_server': round(total_connections / servers_online, 2) if servers_online > 0 else 0
+            },
+            'collected_at': datetime.utcnow().isoformat()
+        }
+    
+    # --- Check If Redis Connection Is Healthy ---
     async def health_check(self) -> bool:
         """Check If Redis Connection Is Healthy"""
         try:
@@ -282,6 +408,7 @@ class RedisNotificationBroker:
             self.is_connected = False
             return False
     
+    # --- Disconnect From Redis And Cleanup ---
     async def disconnect(self):
         """Disconnect From Redis And Cleanup"""
         try:
