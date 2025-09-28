@@ -487,7 +487,7 @@ class EnhancedSearchService:
         user_message: str,
         user_intent: Dict[str, Any]
     ) -> str:
-            """Generate AI Response Using The Existing AI Analyzer"""
+        """Generate AI Response Using The Existing AI Analyzer"""
         try:
             # Use Existing AI Analyzer To Generate Response
             response = ai_analyzer.generate_recommendation_response(
