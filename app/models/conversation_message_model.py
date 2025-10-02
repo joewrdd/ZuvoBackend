@@ -1,10 +1,10 @@
 import uuid
-from datetime import datetime
+from datetime import datetime, UTC
 from typing import Optional, TYPE_CHECKING, Dict, Any
 from enum import Enum
 
 from sqlmodel import Field, SQLModel, Relationship, JSON, Column
-from sqlalchemy import Text
+from sqlalchemy import Text, CheckConstraint, ForeignKey
 
 if TYPE_CHECKING:
     from app.models.conversation_model import Conversation
@@ -21,8 +21,9 @@ class MessageStatus(str, Enum):
     EDITED = "edited"
 
 class ConversationMessage(SQLModel, table=True):
+    
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
-    conversation_id: uuid.UUID = Field(foreign_key="conversation.id", index=True)
+    conversation_id: uuid.UUID = Field(sa_column=Column(ForeignKey("conversation.id", ondelete="CASCADE"), index=True))
     
     role: MessageRole = Field()  
     content: str = Field(sa_column=Column(Text))

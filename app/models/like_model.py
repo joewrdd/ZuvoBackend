@@ -1,9 +1,10 @@
 import uuid
-from datetime import datetime
+from datetime import datetime, UTC
 from typing import Optional, TYPE_CHECKING
 from enum import Enum
 
 from sqlmodel import Field, SQLModel, Relationship
+from sqlalchemy import CheckConstraint, ForeignKey, Column
 
 if TYPE_CHECKING:
     from app.models.comment_model import Comment
@@ -15,12 +16,13 @@ class LikeableType(str, Enum):
     COMMENT = "comment"
 
 class Like(SQLModel, table=True):
+    
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
-    user_id: uuid.UUID = Field(foreign_key="user.id")
+    user_id: uuid.UUID = Field(sa_column=Column(ForeignKey("user.id", ondelete="CASCADE")))
     likeable_id: uuid.UUID = Field()  
     likeable_type: LikeableType = Field() 
     
-    created_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     
     user: Optional["User"] = Relationship(back_populates="likes")
     

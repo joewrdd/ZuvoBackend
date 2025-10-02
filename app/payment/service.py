@@ -2,6 +2,7 @@ import uuid
 import httpx
 import json
 from typing import Optional, List, Dict, Any
+from decimal import Decimal
 from sqlmodel import Session, select
 from datetime import datetime, UTC
 
@@ -121,7 +122,7 @@ class PaymentService:
             "product_cart": [{
                 "product_id": settings.DODO_PAYMENTS_PRODUCT_ID,  # Pay What You Want Product
                 "quantity": 1,
-                "amount": int(avatar.price * 100) 
+                "amount": int(avatar.price * 100)  # Convert Decimal to cents 
             }],
             "return_url": return_url,
             "metadata": {

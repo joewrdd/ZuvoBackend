@@ -2,8 +2,10 @@ import uuid
 from datetime import datetime, UTC
 from typing import Optional, TYPE_CHECKING
 from enum import Enum
+from decimal import Decimal
 
 from sqlmodel import Field, SQLModel, Relationship
+from sqlalchemy import Column, Numeric, CheckConstraint, ForeignKey
 
 if TYPE_CHECKING:
     from app.models.user_model import User
@@ -21,14 +23,15 @@ class PaymentProvider(str, Enum):
     DODO_PAYMENTS = "dodo_payments"
 
 class PaymentTransaction(SQLModel, table=True):
+    
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
     
-    user_id: uuid.UUID = Field(foreign_key="user.id")
-    avatar_id: uuid.UUID = Field(foreign_key="avatar.id")
+    user_id: uuid.UUID = Field(sa_column=Column(ForeignKey("user.id", ondelete="CASCADE")))
+    avatar_id: uuid.UUID = Field(sa_column=Column(ForeignKey("avatar.id", ondelete="RESTRICT")))
     
     payment_link_id: Optional[str] = Field(default=None, max_length=255)
     dodo_payment_id: Optional[str] = Field(default=None, max_length=255, index=True)
-    amount: float = Field(description="Amount in USD")
+    amount: Decimal = Field(sa_column=Column(Numeric(10, 2)), description="Amount in USD")
     currency: str = Field(default="USD", max_length=3)
     
     status: PaymentStatus = Field(default=PaymentStatus.PENDING)
@@ -47,7 +50,7 @@ class PaymentTransaction(SQLModel, table=True):
 class WebhookEvent(SQLModel, table=True):
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
     
-    event_id: str = Field(max_length=255, index=True, description="Webhook event ID from provider")
+    event_id: str = Field(max_length=255, unique=True, index=True, description="Webhook event ID from provider")
     event_type: str = Field(max_length=100, description="Type of webhook event")
     dodo_payment_id: Optional[str] = Field(default=None, max_length=255, index=True)
     
@@ -57,7 +60,7 @@ class WebhookEvent(SQLModel, table=True):
     
     payment_transaction_id: Optional[uuid.UUID] = Field(
         default=None, 
-        foreign_key="paymenttransaction.id"
+        sa_column=Column(ForeignKey("paymenttransaction.id", ondelete="SET NULL"))
     )
     
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))

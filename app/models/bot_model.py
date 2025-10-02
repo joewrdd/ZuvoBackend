@@ -1,9 +1,10 @@
 import uuid
-from datetime import datetime
+from datetime import datetime, UTC
 from typing import Optional, List, TYPE_CHECKING, Dict, Any
 from enum import Enum
 
 from sqlmodel import Field, SQLModel, Relationship, JSON, Column
+from sqlalchemy import CheckConstraint, ForeignKey
 
 if TYPE_CHECKING:
     from app.models.user_model import User
@@ -19,8 +20,9 @@ class BotStatus(str, Enum):
     DISABLED = "disabled"
 
 class Bot(SQLModel, table=True):
+    
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
-    user_id: uuid.UUID = Field(foreign_key="user.id", index=True)
+    user_id: uuid.UUID = Field(sa_column=Column(ForeignKey("user.id", ondelete="CASCADE"), index=True))
     current_mode: BotMode = Field(default=BotMode.BUDDY, index=True)  
     
     name: str = Field(default="AI Assistant", max_length=100)

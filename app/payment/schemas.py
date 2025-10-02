@@ -1,5 +1,6 @@
 from typing import Optional, Any, Dict
 from datetime import datetime
+from decimal import Decimal
 from pydantic import BaseModel
 import uuid
 
@@ -12,14 +13,14 @@ class PaymentRequest(BaseModel):
 class PaymentResponse(BaseModel):
     transaction_id: uuid.UUID
     payment_link: str
-    amount: float
+    amount: Decimal
     currency: str
     status: PaymentStatus
 
 class PaymentStatusResponse(BaseModel):
     transaction_id: uuid.UUID
     status: PaymentStatus
-    amount: float
+    amount: Decimal
     currency: str
     avatar_id: uuid.UUID
     created_at: datetime

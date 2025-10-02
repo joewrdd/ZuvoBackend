@@ -1,9 +1,10 @@
 import uuid
-from datetime import datetime
+from datetime import datetime, UTC
 from typing import Optional, List, TYPE_CHECKING, Dict, Any
 from enum import Enum
 
 from sqlmodel import Field, SQLModel, Relationship, JSON, Column
+from sqlalchemy import CheckConstraint, ForeignKey
 
 if TYPE_CHECKING:
     from app.models.user_model import User
@@ -16,9 +17,10 @@ class ConversationStatus(str, Enum):
     DELETED = "deleted"
 
 class Conversation(SQLModel, table=True):
+    
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
-    user_id: uuid.UUID = Field(foreign_key="user.id", index=True)
-    bot_id: uuid.UUID = Field(foreign_key="bot.id", index=True)
+    user_id: uuid.UUID = Field(sa_column=Column(ForeignKey("user.id", ondelete="CASCADE"), index=True))
+    bot_id: uuid.UUID = Field(sa_column=Column(ForeignKey("bot.id", ondelete="CASCADE"), index=True))
     
     title: str = Field(default="New Conversation", max_length=200)  
     status: ConversationStatus = Field(default=ConversationStatus.ACTIVE)
