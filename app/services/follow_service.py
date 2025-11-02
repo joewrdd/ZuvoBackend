@@ -11,6 +11,8 @@ from app.schemas.follow_schema import UserFollowInfo, FollowCounts
 from app.services.realtime_notification_service import realtime_notification_service
 
 class FollowService:
+    def __init__(self):
+        self.model = Follow
     
     # --- Follow User ---
     def follow_user(self, db: Session, follower_id: uuid.UUID, following_id: uuid.UUID) -> Tuple[Follow, str]:
