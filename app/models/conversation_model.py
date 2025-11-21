@@ -16,6 +16,10 @@ class ConversationStatus(str, Enum):
     ARCHIVED = "archived"
     DELETED = "deleted"
 
+class ConversationBotType(str, Enum):
+    BUDDY = "buddy"
+    RECOMMENDATION = "recommendation"
+
 class Conversation(SQLModel, table=True):
     
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
@@ -24,6 +28,7 @@ class Conversation(SQLModel, table=True):
     
     title: str = Field(default="New Conversation", max_length=200)  
     status: ConversationStatus = Field(default=ConversationStatus.ACTIVE)
+    bot_type: ConversationBotType = Field(default=ConversationBotType.BUDDY)
     
     summary: Optional[str] = Field(default=None)  
     context_data: Optional[Dict[str, Any]] = Field(default=None, sa_column=Column(JSON))  

@@ -4,7 +4,7 @@ from typing import Optional, List, Dict, Any
 from sqlmodel import Session, select
 from sqlalchemy import desc
 
-from app.models.conversation_model import Conversation, ConversationStatus
+from app.models.conversation_model import Conversation, ConversationStatus, ConversationBotType
 from app.models.conversation_message_model import ConversationMessage, MessageRole, MessageStatus
 from app.models.bot_model import Bot
 from app.schemas.conversation_schema import ConversationCreate, ConversationUpdate
@@ -18,7 +18,8 @@ class ConversationService:
         db: Session, 
         user_id: uuid.UUID, 
         bot_id: uuid.UUID,
-        title: str = "New Conversation"
+        title: str = "New Conversation",
+        bot_type: ConversationBotType = ConversationBotType.BUDDY
     ) -> Conversation:
         """Get The Active Conversation For A User-Bot Pair, Or Create A New One"""
         
@@ -28,6 +29,7 @@ class ConversationService:
             .where(
                 Conversation.user_id == user_id,
                 Conversation.bot_id == bot_id,
+                Conversation.bot_type == bot_type,  # ← FIX: Filter by bot_type
                 Conversation.status == ConversationStatus.ACTIVE,
                 Conversation.deleted_at.is_(None)
             )
@@ -42,7 +44,8 @@ class ConversationService:
             user_id=user_id,
             bot_id=bot_id,
             title=title,
-            status=ConversationStatus.ACTIVE
+            status=ConversationStatus.ACTIVE,
+            bot_type=bot_type  # ← FIX: Set bot_type when creating
         )
         
         db.add(conversation)

@@ -5,6 +5,7 @@ from bot.helper.bot_service import bot_db_service
 from bot.helper.ai_analyzer_service import ai_analyzer
 from app.services.conversation_service import ConversationService
 from app.models.conversation_message_model import MessageRole
+from app.models.conversation_model import ConversationBotType
 from app.db.session import engine
 from sqlmodel import Session
 
@@ -42,7 +43,7 @@ class RecommendationService:
                 raise ValueError(f"No bot found for user {self.user_id}")
             
             conversation = ConversationService.get_or_create_conversation(
-                db, user_uuid, bot.id, "Recommendation Chat"
+                db, user_uuid, bot.id, "Recommendation Chat", ConversationBotType.RECOMMENDATION
             )
             self._conversation_id = conversation.id
             return self._conversation_id

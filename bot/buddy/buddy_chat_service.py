@@ -7,6 +7,7 @@ from bot.shared.openrouter_service import openrouter_client
 from app.db.session import engine
 from app.services.conversation_service import ConversationService
 from app.models.conversation_message_model import MessageRole
+from app.models.conversation_model import ConversationBotType
 from sqlmodel import Session
 
 
@@ -42,7 +43,7 @@ class BuddyChatService:
                     raise Exception("Bot not found for user")
                 
                 conversation = ConversationService.get_or_create_conversation(
-                    db, user_uuid, bot.id, "Buddy Chat"
+                    db, user_uuid, bot.id, "Buddy Chat", ConversationBotType.BUDDY
                 )
                 
                 # Save User Message
@@ -195,7 +196,7 @@ class BuddyChatService:
                 
                 # Get Active Conversation
                 conversation = ConversationService.get_or_create_conversation(
-                    db, user_uuid, bot.id, "Buddy Chat"
+                    db, user_uuid, bot.id, "Buddy Chat", ConversationBotType.BUDDY
                 )
                 
                 # Get Recent Messages For Topics
