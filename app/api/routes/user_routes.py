@@ -7,7 +7,7 @@ from sqlmodel import Session
 from app.core.security import get_current_user
 from app.db.session import get_db
 from app.models.user_model import User
-from app.schemas.user_schema import UserPublic, UserStats
+from app.schemas.user_schema import UserPublic, UserStats, UserPreferencesResponse
 from app.services.user_service import user_crud
 
 user_router = APIRouter(
@@ -88,6 +88,43 @@ def get_users_by_location(
     return users
 
 
+# --- Get User Preferences (MUST BE BEFORE /{user_id} route) ---
+@user_router.get("/me/liked-posts", response_model=UserPreferencesResponse)
+def get_user_liked_posts(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    Get List Of Post IDs That The Current User Has Liked.
+    """
+    liked_posts = user_crud.get_user_liked_posts(db, current_user.id)
+    return UserPreferencesResponse(items=liked_posts)
+
+
+@user_router.get("/me/bookmarked-posts", response_model=UserPreferencesResponse)
+def get_user_bookmarked_posts(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    Get List Of Post IDs That The Current User Has Bookmarked.
+    """
+    bookmarked_posts = user_crud.get_user_bookmarked_posts(db, current_user.id)
+    return UserPreferencesResponse(items=bookmarked_posts)
+
+
+@user_router.get("/my/following-list", response_model=UserPreferencesResponse)
+def get_my_following_list(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    Get List Of User IDs That The Current User Is Following.
+    """
+    following_users = user_crud.get_user_following_ids(db, current_user.id)
+    return UserPreferencesResponse(items=following_users)
+
+
 # --- Get User By ID ---
 @user_router.get("/{user_id}", response_model=UserPublic)
 def get_user_by_id(
@@ -137,6 +174,7 @@ def get_user_stats(
     stats = user_crud.get_user_stats(db, user_id)
     
     return stats
+
 
 
 # --- Get User Stats Overview ---

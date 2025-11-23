@@ -139,11 +139,11 @@ class RealtimeNotificationService:
         """Send Notification When Someone Follows Or Requests To Follow A User"""
         if following.private_account:
             title = "New Follow Request"
-            message = f"{follower.first_name} {follower.last_name} (@{follower.username}) wants to follow you"
+            message = f"{follower.username} wants to follow you"
             notification_type = NotificationType.FOLLOW_REQUEST
         else:
             title = "New Follower"
-            message = f"{follower.first_name} {follower.last_name} (@{follower.username}) started following you"
+            message = f"{follower.username} started following you"
             notification_type = NotificationType.FOLLOW_ACCEPTED
         
         await self.create_and_send_notification(
@@ -173,7 +173,7 @@ class RealtimeNotificationService:
             user_id=follower.id,
             notification_type=NotificationType.FOLLOW_ACCEPTED,
             title="Follow Request Accepted",
-            message=f"{following.first_name} {following.last_name} (@{following.username}) accepted your follow request",
+            message=f"{following.username} accepted your follow request",
             related_user_id=following.id,
             related_entity_type="follow",
             extra_data={
@@ -188,7 +188,8 @@ class RealtimeNotificationService:
         post_owner: User,
         liker: User,
         post_id: uuid.UUID,
-        post_content_preview: str = ""
+        post_content_preview: str = "",
+        post_media_urls: list = None
     ):
         """Send Notification When Someone Likes A Post"""
         if post_owner.id == liker.id:
@@ -199,14 +200,15 @@ class RealtimeNotificationService:
             user_id=post_owner.id,
             notification_type=NotificationType.POST_LIKED,
             title="Post Liked",
-            message=f"{liker.first_name} {liker.last_name} liked your post",
+            message=f"{liker.username} liked your post",
             related_user_id=liker.id,
             related_entity_id=post_id,
             related_entity_type="post",
             extra_data={
                 "liker_username": liker.username,
                 "liker_name": f"{liker.first_name} {liker.last_name}",
-                "post_preview": post_content_preview[:100] if post_content_preview else ""
+                "post_preview": post_content_preview[:100] if post_content_preview else "",
+                "post_media_urls": post_media_urls or []
             }
         )
     
@@ -217,7 +219,8 @@ class RealtimeNotificationService:
         commenter: User,
         post_id: uuid.UUID,
         comment_id: uuid.UUID,
-        comment_content: str
+        comment_content: str,
+        post_media_urls: list = None
     ):
         """Send Notification When Someone Comments On A Post"""
         if post_owner.id == commenter.id:
@@ -228,7 +231,7 @@ class RealtimeNotificationService:
             user_id=post_owner.id,
             notification_type=NotificationType.POST_COMMENTED,
             title="New Comment",
-            message=f"{commenter.first_name} {commenter.last_name} commented on your post",
+            message=f"{commenter.username} commented on your post",
             related_user_id=commenter.id,
             related_entity_id=comment_id,
             related_entity_type="comment",
@@ -236,7 +239,8 @@ class RealtimeNotificationService:
                 "commenter_username": commenter.username,
                 "commenter_name": f"{commenter.first_name} {commenter.last_name}",
                 "comment_preview": comment_content[:100] if comment_content else "",
-                "post_id": str(post_id)
+                "post_id": str(post_id),
+                "post_media_urls": post_media_urls or []
             }
         )
     
@@ -258,7 +262,7 @@ class RealtimeNotificationService:
             user_id=parent_comment_owner.id,
             notification_type=NotificationType.COMMENT_REPLIED,
             title="Comment Reply",
-            message=f"{replier.first_name} {replier.last_name} replied to your comment",
+            message=f"{replier.username} replied to your comment",
             related_user_id=replier.id,
             related_entity_id=reply_id,
             related_entity_type="comment",
@@ -287,7 +291,7 @@ class RealtimeNotificationService:
             user_id=comment_owner.id,
             notification_type=NotificationType.COMMENT_LIKED,
             title="Comment Liked",
-            message=f"{liker.first_name} {liker.last_name} liked your comment",
+            message=f"{liker.username} liked your comment",
             related_user_id=liker.id,
             related_entity_id=comment_id,
             related_entity_type="comment",

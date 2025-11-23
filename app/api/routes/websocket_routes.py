@@ -147,7 +147,7 @@ def get_notifications(
             related_user_id=n.related_user_id,
             related_entity_id=n.related_entity_id,
             related_entity_type=n.related_entity_type,
-            metadata=n.metadata,
+            extra_data=n.extra_data,
             read=n.read,
             read_at=n.read_at,
             created_at=n.created_at,

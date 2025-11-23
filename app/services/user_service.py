@@ -354,5 +354,37 @@ class UserCRUD:
             following_count=following_count
         )
 
+    def get_user_liked_posts(self, db: Session, user_id: uuid.UUID) -> List[str]:
+        """Get List Of Post IDs That The User Has Liked"""
+        from app.models.like_model import Like, LikeableType
+        
+        statement = select(Like.likeable_id).where(
+            and_(
+                Like.user_id == user_id,
+                Like.likeable_type == LikeableType.POST
+            )
+        )
+        
+        liked_post_ids = db.exec(statement).all()
+        return [str(post_id) for post_id in liked_post_ids]
+
+    def get_user_bookmarked_posts(self, db: Session, user_id: uuid.UUID) -> List[str]:
+        """Get List Of Post IDs That The User Has Bookmarked"""
+        # TODO: Implement bookmark & functionality
+        # Meantime return empty list as bookmark feature is not implemented
+        return []
+
+    def get_user_following_ids(self, db: Session, user_id: uuid.UUID) -> List[str]:
+        """Get List Of User IDs That The User Is Following"""
+        statement = select(Follow.following_id).where(
+            and_(
+                Follow.follower_id == user_id,
+                Follow.status == FollowStatus.ACCEPTED
+            )
+        )
+        
+        following_user_ids = db.exec(statement).all()
+        return [str(following_id) for following_id in following_user_ids]
+
 
 user_crud = UserCRUD()

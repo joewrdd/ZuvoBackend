@@ -1,5 +1,4 @@
 import uuid
-import asyncio
 from datetime import datetime
 from typing import Optional, List, Tuple
 
@@ -8,7 +7,6 @@ from sqlmodel import Session, select, and_, func
 from app.models.follow_model import Follow, FollowStatus
 from app.models.user_model import User
 from app.schemas.follow_schema import UserFollowInfo, FollowCounts
-from app.services.realtime_notification_service import realtime_notification_service
 
 class FollowService:
     def __init__(self):
@@ -70,19 +68,38 @@ class FollowService:
         db.refresh(follow)
         
         try:
-            # --- Send Follow Notification Using The New Multi-Server Realtime Service ---
-            asyncio.create_task(
-                realtime_notification_service.send_follow_request_notification(
-                    db=db,
-                    follower=follower,
-                    following=following
-                )
+            # --- Create Follow Notification In Database (Synchronously) ---
+            from app.schemas.notification_schema import NotificationCreate
+            from app.services.notification_service import notification_crud
+            from app.models.notification_model import NotificationType
+            
+            # --- Determine Notification Type And Message ---
+            if action == "request_sent":
+                notification_type = NotificationType.FOLLOW_REQUEST
+                title = "New Follow Request"
+                message = f"{follower.username} wants to follow you"
+            else:
+                notification_type = NotificationType.FOLLOW_ACCEPTED
+                title = "New Follower"
+                message = f"{follower.username} started following you"
+            
+            # --- Create Notification ---
+            notification_data = NotificationCreate(
+                user_id=following.id,
+                type=notification_type,
+                title=title,
+                message=message,
+                related_user_id=follower.id,
+                related_entity_id=None,
+                related_entity_type="follow"
             )
-                
+            
+            notification_crud.create(db=db, obj_in=notification_data)
+            
         except Exception as e:
             import logging
             logger = logging.getLogger(__name__)
-            logger.error(f"Failed to send follow notification: {e}")
+            logger.error(f"Failed to create follow notification: {e}")
         
         return follow, action
     
@@ -127,23 +144,31 @@ class FollowService:
         db.refresh(follow)
         
         try:
-            # --- Send Follow Accepted Notification Using The New Realtime Service ---
+            # --- Create Follow Accepted Notification In Database (Synchronously) ---
+            from app.schemas.notification_schema import NotificationCreate
+            from app.services.notification_service import notification_crud
+            from app.models.notification_model import NotificationType
+            
             follower = db.get(User, follow.follower_id)
             following = db.get(User, follow.following_id)
             
             if follower and following:
-                asyncio.create_task(
-                    realtime_notification_service.send_follow_accepted_notification(
-                        db=db,
-                        follower=follower,
-                        following=following
-                    )
+                notification_data = NotificationCreate(
+                    user_id=follower.id,  # --- Notify The Follower That Their Request Was Accepted ---
+                    type=NotificationType.FOLLOW_ACCEPTED,
+                    title="Follow Request Accepted",
+                    message=f"{following.username} accepted your follow request",
+                    related_user_id=following.id,
+                    related_entity_id=None,
+                    related_entity_type="follow"
                 )
+                
+                notification_crud.create(db=db, obj_in=notification_data)
                 
         except Exception as e:
             import logging
             logger = logging.getLogger(__name__)
-            logger.error(f"Failed to send follow accepted notification: {e}")
+            logger.error(f"Failed to create follow accepted notification: {e}")
         
         return follow
     

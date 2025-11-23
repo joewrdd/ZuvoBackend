@@ -249,7 +249,8 @@ class LikeCRUD:
                             post_owner=post_owner,
                             liker=liker,
                             post_id=post.id,
-                            post_content_preview=post.content[:100] if post.content else ""
+                            post_content_preview=post.content[:100] if post.content else "",
+                            post_media_urls=post.media_urls
                         )
                     )
         

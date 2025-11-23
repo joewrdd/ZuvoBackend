@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime
-from typing import Optional
+from typing import Optional, List
 
 from pydantic import EmailStr
 from sqlmodel import SQLModel, Field
@@ -83,3 +83,7 @@ class UserStats(SQLModel):
     posts_count: int
     followers_count: int
     following_count: int
+
+
+class UserPreferencesResponse(SQLModel):
+    items: List[str]

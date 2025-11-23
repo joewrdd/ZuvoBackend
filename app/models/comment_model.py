@@ -32,5 +32,5 @@ class Comment(SQLModel, table=True):
     
     likes: List["Like"] = Relationship(
         back_populates="comment",
-        sa_relationship_kwargs={"primaryjoin": "and_(Comment.id == Like.likeable_id, Like.likeable_type == 'comment')", "foreign_keys": "[Like.likeable_id]"}
+        sa_relationship_kwargs={"primaryjoin": "and_(Comment.id == Like.likeable_id, Like.likeable_type == 'comment')", "foreign_keys": "[Like.likeable_id]", "overlaps": "likes"}
     ) 

@@ -231,7 +231,8 @@ class CommentCRUD:
                             commenter=commenter,
                             post_id=post.id,
                             comment_id=comment.id,
-                            comment_content=comment.content
+                            comment_content=comment.content,
+                            post_media_urls=post.media_urls
                         )
                     )
 
