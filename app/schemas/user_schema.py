@@ -77,3 +77,9 @@ class TokenPayload(SQLModel):
 class UserLogin(SQLModel):
     email: EmailStr
     password: str
+
+
+class UserStats(SQLModel):
+    posts_count: int
+    followers_count: int
+    following_count: int

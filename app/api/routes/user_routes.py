@@ -7,7 +7,7 @@ from sqlmodel import Session
 from app.core.security import get_current_user
 from app.db.session import get_db
 from app.models.user_model import User
-from app.schemas.user_schema import UserPublic
+from app.schemas.user_schema import UserPublic, UserStats
 from app.services.user_service import user_crud
 
 user_router = APIRouter(
@@ -109,6 +109,34 @@ def get_user_by_id(
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="This account is private")
     
     return user
+
+
+# --- Get User Statistics ---
+@user_router.get("/{user_id}/stats", response_model=UserStats)
+def get_user_stats(
+    user_id: uuid.UUID,
+    current_user: Optional[User] = Depends(get_current_user),
+    db: Session = Depends(get_db)
+) -> Any:
+    """
+    Get User Statistics (Posts, Followers, Following Counts).
+    """
+    current_user_id = current_user.id if current_user else None
+    
+    # --- Check If User Exists And Is Viewable ---
+    user = user_crud.get_with_privacy_check(db, user_id, current_user_id)
+    
+    if not user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+    
+    # --- Additional Privacy Check For Private Accounts Without Authentication ---
+    if user.private_account and not current_user:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="This account is private")
+    
+    # --- Get User Statistics ---
+    stats = user_crud.get_user_stats(db, user_id)
+    
+    return stats
 
 
 # --- Get User Stats Overview ---

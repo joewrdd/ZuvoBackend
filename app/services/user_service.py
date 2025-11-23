@@ -6,7 +6,9 @@ from sqlmodel import Session, select, or_, and_, func
 
 from app.core.security import get_password_hash, verify_password
 from app.models.user_model import User
-from app.schemas.user_schema import UserCreate, UserUpdate
+from app.models.post_model import Post
+from app.models.follow_model import Follow, FollowStatus
+from app.schemas.user_schema import UserCreate, UserUpdate, UserStats
 
 
 class UserCRUD:
@@ -309,6 +311,48 @@ class UserCRUD:
                 visible_users.append(user)
         
         return visible_users
+
+    def get_user_stats(self, db: Session, user_id: uuid.UUID) -> UserStats:
+        """Get User Statistics Including Posts, Followers, And Following Counts"""
+        
+        # Count Posts
+        posts_count = db.exec(
+            select(func.count(Post.id))
+            .where(
+                and_(
+                    Post.user_id == user_id,
+                    Post.deleted_at.is_(None)
+                )
+            )
+        ).first() or 0
+
+        # Count Followers (Users Following This User)
+        followers_count = db.exec(
+            select(func.count(Follow.id))
+            .where(
+                and_(
+                    Follow.following_id == user_id,
+                    Follow.status == FollowStatus.ACCEPTED
+                )
+            )
+        ).first() or 0
+
+        # Count Following (Users This User Is Following)
+        following_count = db.exec(
+            select(func.count(Follow.id))
+            .where(
+                and_(
+                    Follow.follower_id == user_id,
+                    Follow.status == FollowStatus.ACCEPTED
+                )
+            )
+        ).first() or 0
+
+        return UserStats(
+            posts_count=posts_count,
+            followers_count=followers_count,
+            following_count=following_count
+        )
 
 
 user_crud = UserCRUD()
