@@ -62,8 +62,8 @@ class Settings(BaseSettings):
     DODO_PAYMENTS_BASE_URL: str = "https://test.dodopayments.com"
     DODO_PAYMENTS_PRODUCT_ID: str
     
-    # --- Email Configuration (Resend) ---
-    RESEND_API_KEY: str = ""
+    # --- Email Configuration (Brevo) ---
+    BREVO_API_KEY: str = ""
     FROM_EMAIL: str = "noreply@zuvo.app"
 
     @computed_field  # type: ignore[prop-decorator]

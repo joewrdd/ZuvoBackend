@@ -1,5 +1,6 @@
 import random
-import resend
+import sib_api_v3_sdk
+from sib_api_v3_sdk.rest import ApiException
 from typing import Optional
 
 from app.core.config import settings
@@ -11,13 +12,19 @@ class EmailService:
     """
     
     def __init__(self):
-        # --- Resend Configuration (Add RESEND_API_KEY To Your .env File) ---
-        self.resend_api_key = getattr(settings, 'RESEND_API_KEY', '')
+        # --- Brevo Configuration ---
+        self.brevo_api_key = getattr(settings, 'BREVO_API_KEY', '')
         self.from_email = getattr(settings, 'FROM_EMAIL', 'noreply@zuvo.app')
         
-        # --- Set Resend API Key ---
-        if self.resend_api_key:
-            resend.api_key = self.resend_api_key
+        # --- Set Up Brevo API Client ---
+        if self.brevo_api_key:
+            configuration = sib_api_v3_sdk.Configuration()
+            configuration.api_key['api-key'] = self.brevo_api_key
+            self.api_instance = sib_api_v3_sdk.TransactionalEmailsApi(
+                sib_api_v3_sdk.ApiClient(configuration)
+            )
+        else:
+            self.api_instance = None
     
     def generate_verification_code(self) -> str:
         """
@@ -27,7 +34,7 @@ class EmailService:
     
     def send_verification_email(self, email: str, code: str) -> bool:
         """
-        Send Verification Email With OTP Code Using Resend
+        Send Verification Email With OTP Code Using Brevo
         
         Args:
             email: Recipient Email Address
@@ -84,41 +91,46 @@ class EmailService:
             The Zuvo Team
             """
             
-            # --- Check If Resend API Key Is Configured ---
-            if self.resend_api_key:
-                # --- Production: Use Resend SDK ---
+            # --- Check If Brevo API Key Is Configured ---
+            if self.brevo_api_key and self.api_instance:
+                # --- Production: Use Brevo SDK ---
                 try:
                     print(f"========== Sending Email From: {self.from_email} ==========")
-                    print(f"========== Resend API Key Present: {bool(self.resend_api_key)} ==========")
-                    params: resend.Emails.SendParams = {
-                        "from": self.from_email,
-                        "to": [email],
-                        "subject": "Zuvo - Email Verification Code",
-                        "html": html_content,
-                        "text": text_content
-                    }
+                    print(f"========== Brevo API Key Present: {bool(self.brevo_api_key)} ==========")
                     
-                    email_result: resend.Email = resend.Emails.send(params)
-                    print(f"========== Email Sent Successfully Via Resend To: {email} =========")
-                    print(f"========== Email ID: {email_result.get('id', 'Unknown')} ==========")
+                    # --- Create Email Object ---
+                    send_smtp_email = sib_api_v3_sdk.SendSmtpEmail(
+                        to=[{"email": email}],
+                        sender={"email": self.from_email, "name": "Zuvo Team"},
+                        subject="Zuvo - Email Verification Code",
+                        html_content=html_content,
+                        text_content=text_content
+                    )
+                    
+                    # --- Send Email ---
+                    api_response = self.api_instance.send_transac_email(send_smtp_email)
+                    print(f"========== Email Sent Successfully Via Brevo To: {email} =========")
+                    print(f"========== Message ID: {api_response.message_id if hasattr(api_response, 'message_id') else 'Unknown'} ==========")
                     return True
                     
-                except Exception as resend_error:
-                    print(f"Resend SDK Error: {str(resend_error)}")
-                    if hasattr(resend_error, '__dict__'):
-                        print(f"Error Details: {resend_error.__dict__}")
+                except ApiException as brevo_error:
+                    print(f"Brevo API Error: Status {brevo_error.status}, Reason: {brevo_error.reason}")
+                    print(f"Error Body: {brevo_error.body}")
+                    return False
+                except Exception as general_error:
+                    print(f"General Brevo Error: {str(general_error)}")
                     return False
             else:
                 # --- Development: Log Email Instead Of Sending ---
                 print("=" * 60)
-                print("EMAIL VERIFICATION CODE (DEV MODE - NO RESEND KEY)")
+                print("EMAIL VERIFICATION CODE (DEV MODE - NO BREVO KEY)")
                 print("=" * 60)
                 print(f"To: {email}")
                 print(f"Subject: Zuvo - Email Verification Code")
                 print(f"Code: {code}")
                 print(f"Expires: 10 minutes from now")
                 print("=" * 60)
-                print("Add RESEND_API_KEY to .env to send real emails")
+                print("Add BREVO_API_KEY to .env to send real emails")
                 print("=" * 60)
                 return True
             
