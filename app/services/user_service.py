@@ -151,8 +151,8 @@ class UserCRUD:
             .where(
                 and_(
                     self.model.deleted_at.is_(None),
-                    self.model.id.not_in(following_ids),
-                    self.model.private_account == False 
+                    self.model.id.not_in(following_ids)
+                    # Removed private_account filter - all users should be discoverable
                 )
             )
             .order_by(self.model.verified.desc())  
@@ -175,8 +175,8 @@ class UserCRUD:
             select(self.model)
             .where(
                 and_(
-                    self.model.deleted_at.is_(None),
-                    self.model.private_account == False  
+                    self.model.deleted_at.is_(None)
+                    # Removed private_account filter - all users should be discoverable
                 )
             )
             .order_by(
@@ -210,7 +210,7 @@ class UserCRUD:
             .where(
                 and_(
                     self.model.deleted_at.is_(None),
-                    self.model.private_account == False,  # Only public accounts
+                    # Removed private_account filter - all users should be discoverable
                     func.lower(self.model.location).like(location_search)
                 )
             )

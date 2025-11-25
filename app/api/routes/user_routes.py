@@ -33,10 +33,8 @@ def search_users(
     # --- Get Users From Service ---
     users = user_crud.search_users(db, query, current_user_id, skip, limit)
     
-    # --- Filter Out Private Accounts That The Current User Can't View ---
-    visible_users = user_crud.filter_visible_users(db, users, current_user_id)
-    
-    return visible_users
+    # --- Return All Users - Privacy Controls Apply To Posts, Not User Discovery ---
+    return users
 
 
 # --- Get Recommended Users For The Current User ---
