@@ -59,6 +59,18 @@ def get_payment_status(
     
     return payment_status
 
+@payment_router.post("/verify/{transaction_id}", response_model=PaymentStatusResponse)
+async def verify_payment(
+    transaction_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+) -> Any:
+    """Verify payment directly with Dodo API (no webhook needed)"""
+    result = await payment_service.verify_payment_with_provider(db, transaction_id, current_user.id)
+    if not result:
+        raise HTTPException(status_code=404, detail="Payment transaction not found")
+    return result
+
 @payment_router.get("/my-payments", response_model=List[PaymentStatusResponse])
 def get_my_payments(
     current_user: User = Depends(get_current_user),

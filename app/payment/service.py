@@ -166,6 +166,47 @@ class PaymentService:
             failure_reason=transaction.failure_reason
         )
 
+    async def verify_payment_with_provider(self, db: Session, transaction_id: uuid.UUID, user_id: uuid.UUID) -> Optional[PaymentStatusResponse]:
+        """Check payment status directly with Dodo Payments API (no webhook needed)"""
+        transaction = db.get(PaymentTransaction, transaction_id)
+        if not transaction or transaction.user_id != user_id:
+            return None
+
+        if transaction.status in [PaymentStatus.SUCCEEDED, PaymentStatus.FAILED]:
+            return self.get_payment_status(db, transaction_id)
+
+        if transaction.dodo_payment_id:
+            try:
+                url = f"{self.base_url}/payments/{transaction.dodo_payment_id}"
+                print(f"=== VERIFYING WITH DODO: {url} ===")
+                
+                async with httpx.AsyncClient() as client:
+                    response = await client.get(url, headers={"Authorization": f"Bearer {self.api_key}"})
+                    
+                print(f"Dodo Response: {response.status_code} - {response.text[:200]}")
+                
+                if response.status_code == 200:
+                    data = response.json()
+                    dodo_status = data.get("status", "").lower()
+                    
+                    if dodo_status == "succeeded":
+                        print("=== PAYMENT SUCCEEDED - GRANTING AVATAR ===")
+                        transaction.status = PaymentStatus.SUCCEEDED
+                        transaction.completed_at = datetime.now(UTC)
+                        transaction.payment_metadata = json.dumps(data)
+                        avatar_crud.purchase_avatar(db, transaction.user_id, transaction.avatar_id)
+                        db.add(transaction)
+                        db.commit()
+                    elif dodo_status == "failed":
+                        transaction.status = PaymentStatus.FAILED
+                        transaction.failure_reason = data.get("failure_reason", "Payment failed")
+                        db.add(transaction)
+                        db.commit()
+            except Exception as e:
+                print(f"Error verifying with Dodo: {e}")
+
+        return self.get_payment_status(db, transaction_id)
+
     def get_user_payments(self, db: Session, user_id: uuid.UUID) -> List[PaymentStatusResponse]:
         statement = select(PaymentTransaction).where(
             PaymentTransaction.user_id == user_id
