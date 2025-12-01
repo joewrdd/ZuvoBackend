@@ -20,6 +20,7 @@ class EmailService:
         if self.brevo_api_key:
             configuration = sib_api_v3_sdk.Configuration()
             configuration.api_key['api-key'] = self.brevo_api_key
+            configuration.host = "https://api.brevo.com/v3"
             self.api_instance = sib_api_v3_sdk.TransactionalEmailsApi(
                 sib_api_v3_sdk.ApiClient(configuration)
             )
