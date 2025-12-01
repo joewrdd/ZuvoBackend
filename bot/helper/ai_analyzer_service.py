@@ -126,8 +126,9 @@ class AIAnalyzer:
         if not ranked_posts:
             return self._generate_no_results_response(user_intent)
         
-        # Take Top 3-5 Most Relevant Posts
-        top_posts = ranked_posts[:5]
+        # Take Only Highly Relevant Posts (score > 0.7) & Limit To Top 3
+        highly_relevant_posts = [post for post in ranked_posts if post.get("relevance_score", 0) > 0.7]
+        top_posts = highly_relevant_posts[:3] 
         
         # Create Context For Response Generation
         posts_context = []
@@ -150,9 +151,17 @@ class AIAnalyzer:
         Generate a friendly, enthusiastic response that:
         1. Acknowledges the user's interest/plan
         2. Mentions you found some users who have experience with this
-        3. Briefly highlights 2-3 most relevant users and what makes them worth checking out
-        4. Encourages the user to check their profiles for more details
-        5. Ends with an encouraging/inspiring note
+        3. ONLY mention users whose posts are DIRECTLY relevant to what the user asked about
+        4. If a user's post doesn't match the user's specific request, DON'T mention them at all
+        5. Briefly highlights the most relevant users and what makes them worth checking out
+        6. Encourages the user to check their profiles for more details
+        7. Ends with an encouraging/inspiring note
+        
+        RELEVANCE RULE:
+        - Only mention users whose posts directly relate to the user's specific question/interest
+        - If user asks about Bali, only mention users who posted about Bali
+        - If user asks about coffee, only mention users who posted about coffee
+        - Do NOT suggest tangentially related content (e.g., don't suggest Santorini when user asks about Bali)
         
         CRITICAL USERNAME FORMATTING RULE:
         - When mentioning users, ONLY use the 'username' field from the data with @ symbol
@@ -169,9 +178,39 @@ class AIAnalyzer:
         
         try:
             response = openrouter_client.simple_chat(response_prompt)
-            return response.strip()
+            cleaned_response = self._clean_response(response.strip())
+            return cleaned_response
         except Exception as e:
             return self._generate_fallback_response(user_intent, top_posts)
+    
+    def _clean_response(self, response: str) -> str:
+        """Clean up AI response to remove debug-like prefixes and notes"""
+        prefixes_to_remove = [
+            "**Response:**",
+            "Response:",
+            "**Answer:**", 
+            "Answer:",
+            "**Output:**",
+            "Output:",
+            "**Result:**",
+            "Result:"
+        ]
+        
+        cleaned = response
+        for prefix in prefixes_to_remove:
+            if cleaned.startswith(prefix):
+                cleaned = cleaned[len(prefix):].strip()
+        
+
+        import re
+        cleaned = re.sub(r'\s*\*?\(Note:.*?\)\*?\s*$', '', cleaned, flags=re.IGNORECASE | re.DOTALL)
+        cleaned = re.sub(r'\s*\*?\(Explanation:.*?\)\*?\s*$', '', cleaned, flags=re.IGNORECASE | re.DOTALL)
+        cleaned = re.sub(r'\s*\*?\(Following.*?\)\*?\s*$', '', cleaned, flags=re.IGNORECASE | re.DOTALL)
+        cleaned = re.sub(r'\s*\*?\(Strictly.*?\)\*?\s*$', '', cleaned, flags=re.IGNORECASE | re.DOTALL)
+        
+        cleaned = cleaned.strip('* \n')
+        
+        return cleaned
     
     def _fallback_intent_analysis(self, message: str) -> Dict[str, Any]:
         """Simple Regex-Based Fallback For Intent Analysis"""
@@ -205,22 +244,30 @@ class AIAnalyzer:
         }
     
     def _fallback_post_ranking(self, intent: Dict[str, Any], posts: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-        """Simple Fallback Ranking Based On Like Count And Keyword Matching"""
+        """Simple Fallback Ranking Based On Keyword Matching And Relevance"""
+        user_keywords = intent.get("keywords", [])
+        user_locations = intent.get("locations", [])
+        
         for post in posts:
-            score = 0.5  # Base score
+            score = 0.0  # Start with 0, must earn relevance
             
-            # Boost For Likes
+            if post.get("location") and user_locations:
+                for loc in user_locations:
+                    if loc.lower() in post["location"].lower():
+                        score += 0.8  # Very high score for location match
+                        break
+            
+            post_content = post.get("content", "").lower()
+            keyword_matches = sum(1 for keyword in user_keywords if keyword.lower() in post_content)
+            if keyword_matches > 0:
+                score += 0.3 * (keyword_matches / len(user_keywords))
+            
             if post.get("like_count", 0) > 10:
-                score += 0.2
-            
-            # Boost For Location Match
-            if post.get("location") and any(loc.lower() in post["location"].lower() 
-                                          for loc in intent.get("locations", [])):
-                score += 0.3
+                score += 0.1
             
             post["relevance_score"] = score
-            post["relevance_reason"] = "Matched Based On Content And Engagement"
-            post["recommended"] = score > 0.6
+            post["relevance_reason"] = f"Score: {score:.2f} - Location/content match"
+            post["recommended"] = score > 0.7  
         
         return sorted(posts, key=lambda x: x.get("relevance_score", 0), reverse=True)
     
