@@ -156,7 +156,7 @@ class AIAnalyzer:
         
         CRITICAL USERNAME FORMATTING RULE:
         - When mentioning users, ONLY use the 'username' field from the data with @ symbol
-        - Format: @{username} (e.g., @mr.peets, @toffeenutmaster, @johndoe)
+        - Format: @username (e.g., @mr.peets, @toffeenutmaster, @johndoe)
         - NEVER create display names or use any other naming format
         - NEVER use asterisks around usernames (*username* is forbidden)
         - Example: "Check out @mr.peets's experience with coffee shops!"
