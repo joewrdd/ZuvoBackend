@@ -134,7 +134,6 @@ class AIAnalyzer:
         for post in top_posts:
             posts_context.append({
                 "username": post["username"],
-                "name": f"{post['first_name']} {post['last_name']}",
                 "content_preview": post["content"][:150] + "..." if len(post["content"]) > 150 else post["content"],
                 "location": post.get("location", ""),
                 "like_count": post.get("like_count", 0),
@@ -154,6 +153,14 @@ class AIAnalyzer:
         3. Briefly highlights 2-3 most relevant users and what makes them worth checking out
         4. Encourages the user to check their profiles for more details
         5. Ends with an encouraging/inspiring note
+        
+        CRITICAL USERNAME FORMATTING RULE:
+        - When mentioning users, ONLY use the 'username' field from the data with @ symbol
+        - Format: @{username} (e.g., @mr.peets, @toffeenutmaster, @johndoe)
+        - NEVER create display names or use any other naming format
+        - NEVER use asterisks around usernames (*username* is forbidden)
+        - Example: "Check out @mr.peets's experience with coffee shops!"
+        - The username field is the ONLY way to reference users
         
         Keep it conversational, enthusiastic, and personal. Mention specific usernames and what they shared.
         Don't make it too long - aim for 3-4 sentences.
@@ -227,7 +234,7 @@ class AIAnalyzer:
         if not posts:
             return self._generate_no_results_response(intent)
         
-        usernames = [post["username"] for post in posts[:3]]
+        usernames = [f"@{post['username']}" for post in posts[:3]]
         category = intent.get("intent_category", "topic")
         
         return f"Great question about {category}! I found some users who might inspire you: {', '.join(usernames)}. Check out their profiles to see their posts and experiences! They've shared some really interesting content that might be exactly what you're looking for!"
